@@ -6,11 +6,14 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/babarot/tfx/internal/command"
 	"github.com/babarot/tfx/internal/config"
 	"github.com/babarot/tfx/internal/logging"
+	"github.com/babarot/tfx/internal/tui"
 )
 
 var update = flag.Bool("update", false, "rewrite docs/reference/configuration.md")
@@ -188,15 +191,67 @@ func TestSetupActionKeys(t *testing.T) {
 	}
 }
 
+// The editor is the config file's, then $VISUAL, then $EDITOR, then vi;
+// the opener the config file's, then the system's. Each is given the
+// paths at the end when it has no {paths}, and only one that has {line}
+// is given a line.
 func TestEditorAndOpener(t *testing.T) {
-	if got := editor("code  -w"); strings.Join(got, ",") != "code,-w" {
-		t.Errorf("editor %q", got)
+	env := func(vars ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i+1 < len(vars); i += 2 {
+				if vars[i] == k {
+					return vars[i+1]
+				}
+			}
+			return ""
+		}
 	}
-	if got := editor(" "); strings.Join(got, ",") != "vi" {
-		t.Errorf("no $EDITOR: %q", got)
+	for _, tt := range []struct {
+		name string
+		set  []string
+		env  func(string) string
+		want string
+	}{
+		{"the config file's", []string{"nvim", "+{line}", "{paths}", "-c", "set nu"}, env("VISUAL", "code", "EDITOR", "vim"), "nvim,+{line},{paths},-c,set nu"},
+		{"the config file's, the paths at the end", []string{"hx"}, env("VISUAL", "code"), "hx,{paths}"},
+		{"$VISUAL over $EDITOR", nil, env("VISUAL", "code  -w", "EDITOR", "vim"), "code,-w,{paths}"},
+		{"$EDITOR", nil, env("VISUAL", " ", "EDITOR", "nvim -u NONE"), "nvim,-u,NONE,{paths}"},
+		{"vi", nil, env(), "vi,{paths}"},
+	} {
+		if got := editor(tt.set, tt.env); strings.Join(got, ",") != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
 	}
-	if opener("darwin")[0] != "open" || opener("linux")[0] != "xdg-open" || opener("windows") != nil {
-		t.Error("opener")
+	if got := opener([]string{"open", "-a", "Preview"}, "darwin"); strings.Join(got, ",") != "open,-a,Preview,{paths}" {
+		t.Errorf("opener of the config file: %q", got)
+	}
+	// One that takes {path} is given the path there alone.
+	if got := opener([]string{"open", "-R", "{path}"}, "darwin"); strings.Join(got, ",") != "open,-R,{path}" {
+		t.Errorf("opener with {path}: %q", got)
+	}
+	if got := editor([]string{"vim", "--", "x{path}"}, env()); strings.Join(got, ",") != "vim,--,x{path}" {
+		t.Errorf("editor with {path}: %q", got)
+	}
+	if got := opener([]string{"xdg-open", "{paths}"}, "windows"); strings.Join(got, ",") != "xdg-open,{paths}" {
+		t.Errorf("opener of the config file on a system with none: %q", got)
+	}
+	if strings.Join(opener(nil, "darwin"), ",") != "open,{paths}" || strings.Join(opener(nil, "linux"), ",") != "xdg-open,{paths}" || opener(nil, "windows") != nil {
+		t.Error("the system's opener")
+	}
+	// What the screen runs from a pane: line 1 where {line} is, and no
+	// line for an editor without it.
+	for _, tt := range []struct {
+		argv []string
+		want string
+	}{
+		{editor([]string{"nvim", "+{line}"}, env()), "nvim,+{line},{paths}"},
+		{editor(nil, env("EDITOR", "vim")), "vim,{paths}"},
+	} {
+		got, err := command.Expand(tt.argv, command.Vars{Paths: []string{"/a/x", "/a/y"}, Line: 1})
+		want := strings.ReplaceAll(strings.ReplaceAll(tt.want, "{line}", "1"), "{paths}", "/a/x,/a/y")
+		if err != nil || strings.Join(got, ",") != want {
+			t.Errorf("%q: %q, %v, want %q", tt.argv, got, err, want)
+		}
 	}
 }
 
@@ -219,6 +274,15 @@ show_numbers = false
 new_dir = "home"
 [search]
 migemo_dict = "~/dict"
+[pane]
+show_hidden = true
+sort = "size"
+sort_reverse = true
+dirs_first = false
+[programs]
+open = ["open", "-R"]
+[log]
+rows = 0
 [[actions]]
 key = "z"
 name = "zip"
@@ -241,8 +305,14 @@ confirm = true
 		t.Errorf("tabs: numbers %v, new %q", s.TabNumbers, s.NewTabDir)
 	case len(s.Actions) != 1 || s.Actions[0].Key != "z" || !s.Actions[0].Confirm:
 		t.Errorf("actions %+v", s.Actions)
-	case strings.Join(s.Editor, " ") != "nvim -u NONE":
+	case strings.Join(s.Editor, " ") != "nvim -u NONE {paths}":
 		t.Errorf("editor %v", s.Editor)
+	case strings.Join(s.Open, " ") != "open -R {paths}":
+		t.Errorf("open %v", s.Open)
+	case s.Sort != (tui.Sort{By: "size", Reverse: true}) || !s.ShowHidden:
+		t.Errorf("pane: sort %+v, hidden shown %v", s.Sort, s.ShowHidden)
+	case s.LogRows != 0:
+		t.Errorf("log rows %d", s.LogRows)
 	case !s.NoPlaceholders:
 		t.Error("WezTerm draws placeholders")
 	case s.Dir != "/start" || s.Home != home:
@@ -259,5 +329,13 @@ confirm = true
 	s = screenSettings(config.Default(), "/start", home, func(string) string { return "" })
 	if s.Migemo != nil || !s.TabNumbers || s.NewTabDir != "current" || s.PreviewSplit || s.NoPlaceholders {
 		t.Errorf("defaults: %+v", s)
+	}
+	// The config file's defaults are the screen's own, which the frame of
+	// a pane compares a tab with, and its orders are the screen's.
+	if s.Sort != tui.DefaultSort || s.ShowHidden || s.LogRows != 4 {
+		t.Errorf("defaults: sort %+v, hidden shown %v, log rows %d", s.Sort, s.ShowHidden, s.LogRows)
+	}
+	if !slices.Equal(config.SortOrders, tui.SortOrders) {
+		t.Errorf("the orders: config %q, screen %q", config.SortOrders, tui.SortOrders)
 	}
 }

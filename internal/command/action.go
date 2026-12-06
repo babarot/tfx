@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 )
 
 // Vars are what the placeholders of a command of the config file's
@@ -19,14 +20,16 @@ type Vars struct {
 	// Dir is the directory of the active pane, and Other the directory
 	// of the other pane.
 	Dir, Other string
+	// Line is the line to open the file at, counted from 1; 0 is 1.
+	Line int
 }
 
-var placeholder = regexp.MustCompile(`\{(path|name|dir|other)\}`)
+var placeholder = regexp.MustCompile(`\{(path|name|dir|other|line)\}`)
 
 // Expand is argv with its placeholders replaced: {paths}, an argument on
 // its own, by the paths, one argument each; {path} and {name}, the path and
 // the name of the one file acted on; {dir} and {other}, the directories of
-// the panes. What a path holds is not read again, so a file named {dir}
+// the panes; {line}, the line to open the file at. What a path holds is not read again, so a file named {dir}
 // stays as it is. It fails for {path} or {name} with more than one file,
 // and when the arguments are longer than a run is given: run in parts, the
 // command would do something else.
@@ -51,6 +54,8 @@ func Expand(argv []string, v Vars) ([]string, error) {
 				return v.Dir
 			case "{other}":
 				return v.Other
+			case "{line}":
+				return strconv.Itoa(max(v.Line, 1))
 			}
 			if len(v.Paths) != 1 {
 				err = fmt.Errorf("%s is one file, and %d are marked", p, len(v.Paths))

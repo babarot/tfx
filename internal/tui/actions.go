@@ -210,8 +210,20 @@ func (m *Model) edit(p *tab) tea.Cmd {
 	if !ok {
 		return nil
 	}
+	// From a pane there is no line looked at: the file opens at its top.
+	args, err := command.Expand(m.set.Editor, m.programVars(p, paths))
+	if err != nil {
+		m.line.Refuse(m.now(), "edit: "+err.Error())
+		return nil
+	}
 	clear(p.marks)
-	return m.execute("edit", p.path, append(slices.Clone(m.set.Editor), paths...), true)
+	return m.execute("edit", p.path, args, true)
+}
+
+// programVars are what the placeholders of the editor and the opener
+// become for paths of p, from a pane: line 1.
+func (m *Model) programVars(p *tab, paths []string) command.Vars {
+	return command.Vars{Paths: paths, Dir: p.path, Other: m.panes[1-m.active].tab().path, Line: 1}
 }
 
 // openApp opens each target of p with the system's default app.
@@ -224,11 +236,22 @@ func (m *Model) openApp(p *tab) tea.Cmd {
 	if len(paths) == 0 {
 		return nil
 	}
+	// Each file is opened by a run of its own, as the default app of the
+	// system takes them.
+	args := make([][]string, len(paths))
+	for i, path := range paths {
+		a, err := command.Expand(m.set.Open, m.programVars(p, []string{path}))
+		if err != nil {
+			m.line.Refuse(m.now(), "open with the default app: "+err.Error())
+			return nil
+		}
+		args[i] = a
+	}
 	run := func() tea.Cmd {
 		clear(p.marks)
 		cmds := make([]tea.Cmd, len(paths))
-		for i, path := range paths {
-			cmds[i] = m.execute("open "+shown[i], p.path, append(slices.Clone(m.set.Open), path), false)
+		for i := range paths {
+			cmds[i] = m.execute("open "+shown[i], p.path, args[i], false)
 		}
 		return tea.Batch(cmds...)
 	}

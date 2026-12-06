@@ -94,7 +94,9 @@ func TestExtract(t *testing.T) {
 	if !strings.Contains(screen(m), "extracting a.zip to a") {
 		t.Errorf("not said:\n%s", screen(m))
 	}
-	// A name with nothing before .zip but dots is no name of its own.
+	// A name with nothing before .zip but dots is no name of its own;
+	// such a name is hidden until the hidden files are shown.
+	press(m, ".")
 	for _, n := range []string{".zip", "..zip", "...zip"} {
 		f.started = nil
 		result(m, f, leftView, file(n, 1))

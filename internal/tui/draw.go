@@ -23,14 +23,13 @@ import (
 // The screen is, from the top: the header with the two panes' paths, the
 // two panes side by side, the log area, and the status line.
 
-// logRows is how many records the log area shows; logHeight is the area
-// with its frame. A terminal shorter than logMinHeight gets no log area,
-// so that the panes keep their rows. They are constants: what fits a
-// screen is not a matter of taste.
+// defaultLogRows is how many records the log area shows when the settings
+// start it hidden and it is shown. A terminal shorter than logMinHeight
+// gets no log area, so that the panes keep their rows. They are constants:
+// what fits a screen is not a matter of taste.
 const (
-	logRows      = 4
-	logHeight    = logRows + 2
-	logMinHeight = 20
+	defaultLogRows = 4
+	logMinHeight   = 20
 )
 
 // render draws the screen, each line as wide as the terminal.
@@ -157,7 +156,7 @@ func (m *Model) shownPath(path string) string {
 
 // drawPane draws p in a frame w cells wide and h high: its path and volume
 // on the top edge, the column heads, the rows with a scrollbar column, and
-// where the cursor is on the bottom edge.
+// on the bottom edge how p lists its directory and where the cursor is.
 func (m *Model) drawPane(p *tab, active bool, w, h int) []string {
 	lines := make([]string, h)
 	for i := range lines {
@@ -216,8 +215,19 @@ func (m *Model) drawPane(p *tab, active bool, w, h int) []string {
 	if len(rows) == 0 || ansi.StringWidth(count) > inner {
 		count = ""
 	}
+	// At the left, how the tab lists where that is not the default; left
+	// out where it does not fit with the count.
+	order := ""
+	if l := orderLabel(p); l != "" {
+		order = " " + l + " "
+	}
+	if ansi.StringWidth(order)+ansi.StringWidth(count) >= inner {
+		order = ""
+	}
 	var bottom line
-	bottom.add(border, "╰"+strings.Repeat("─", inner-ansi.StringWidth(count)))
+	bottom.add(border, "╰")
+	bottom.add(m.st.label, order)
+	bottom.add(border, strings.Repeat("─", inner-ansi.StringWidth(order)-ansi.StringWidth(count)))
 	bottom.add(m.st.label, count)
 	bottom.add(border, "╯")
 	lines[h-1] = bottom.fill(m.st.base, w)
@@ -516,7 +526,8 @@ func thumbAt(first, room, total, length int) (from, to int) {
 // drawLog draws the log area: the latest records of the log file, as the
 // file has them, w cells wide.
 func (m *Model) drawLog(w int) []string {
-	lines := make([]string, logHeight)
+	rows := m.logRows()
+	lines := make([]string, rows+2)
 	inner := w - 2
 	var top line
 	top.add(m.st.border, "╭")
@@ -528,8 +539,8 @@ func (m *Model) drawLog(w int) []string {
 	if m.set.Records != nil {
 		recs = m.set.Records.All()
 	}
-	recs = recs[max(len(recs)-logRows, 0):]
-	for i := range logRows {
+	recs = recs[max(len(recs)-rows, 0):]
+	for i := range rows {
 		var l line
 		l.add(m.st.border, "│")
 		l.add(m.st.base, " ")
@@ -545,7 +556,7 @@ func (m *Model) drawLog(w int) []string {
 	}
 	var bottom line
 	bottom.add(m.st.border, "╰"+strings.Repeat("─", max(inner, 0))+"╯")
-	lines[logHeight-1] = bottom.fill(m.st.base, w)
+	lines[rows+1] = bottom.fill(m.st.base, w)
 	return lines
 }
 

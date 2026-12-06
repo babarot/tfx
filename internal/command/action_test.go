@@ -27,6 +27,9 @@ func TestExpand(t *testing.T) {
 		{[]string{"echo", "{path}"}, Vars{Paths: []string{"/a/{dir}"}, Dir: "/a"}, []string{"echo", "/a/{dir}"}, ""},
 		{[]string{"echo", "{paths}"}, Vars{}, []string{"echo"}, ""},
 		{[]string{"echo", "{unknown}"}, one, []string{"echo", "{unknown}"}, ""},
+		// {line} may be part of an argument, and is 1 when no line is given.
+		{[]string{"nvim", "+{line}", "{paths}"}, Vars{Paths: []string{"/a/x"}, Line: 42}, []string{"nvim", "+42", "/a/x"}, ""},
+		{[]string{"nvim", "+{line}", "{paths}"}, two, []string{"nvim", "+1", "/a/x", "/a/{dir}"}, ""},
 		{[]string{"vim", "{path}"}, two, nil, "{path} is one file, and 2 are marked"},
 		{[]string{"echo", "{name}"}, Vars{}, nil, "{name} is one file, and 0 are marked"},
 		{[]string{"echo", "{paths}"}, Vars{Paths: slices.Repeat([]string{strings.Repeat("x", 1023)}, 200)}, nil, "run in parts"},

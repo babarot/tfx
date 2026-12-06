@@ -53,6 +53,19 @@ migemo_dict = "~/dict/migemo-dict"
 [theme]
 dark = "latte"
 
+[pane]
+show_hidden = true
+sort = "modified"
+sort_reverse = true
+dirs_first = false
+
+[programs]
+editor = ["nvim", "+{line}"]
+open = ["open", "-a", "Preview", "{paths}"]
+
+[log]
+rows = 0
+
 [keys]
 copy = "C"
 move = ["M", "ctrl+m"]
@@ -65,6 +78,10 @@ delete = []
 	if cfg.Preview.Position != "split" || !slices.Equal(cfg.Trash.Command, []string{"trash-put", "--", "{paths}"}) ||
 		cfg.Search.MigemoDict != "~/dict/migemo-dict" || cfg.Theme.Dark != "latte" || cfg.Theme.Light != "latte" || cfg.Log.Level != "info" {
 		t.Errorf("cfg = %+v", cfg)
+	}
+	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true}) || cfg.Log.Rows != 0 ||
+		!slices.Equal(cfg.Programs.Editor, []string{"nvim", "+{line}"}) || !slices.Equal(cfg.Programs.Open, []string{"open", "-a", "Preview", "{paths}"}) {
+		t.Errorf("pane %+v, programs %+v, log %+v", cfg.Pane, cfg.Programs, cfg.Log)
 	}
 	want := map[string][]string{"copy": {"C"}, "move": {"M", "ctrl+m"}, "delete": {}}
 	for name, keys := range want {
@@ -127,6 +144,51 @@ func TestMistakes(t *testing.T) {
 			name: "paths in place of the command",
 			src:  "[trash]\ncommand = [\"{paths}\", \"gomi\"]\n",
 			want: `config.toml:2:12: trash.command: the command comes first, before {paths}`,
+		},
+		{
+			name: "an order that is not one",
+			src:  "[pane]\nsort = \"date\"\n",
+			want: `config.toml:2:8: pane.sort is one of "name", "modified", "size", "extension", not "date"`,
+		},
+		{
+			name: "hidden files that are not true or false",
+			src:  "[pane]\nshow_hidden = 1\n",
+			want: `config.toml:2:15: pane.show_hidden must be true or false, got integer`,
+		},
+		{
+			name: "a placeholder as the editor",
+			src:  "[programs]\neditor = [\"{paths}\"]\n",
+			want: `config.toml:2:11: programs.editor: the program comes first, before the placeholders`,
+		},
+		{
+			name: "a line as the opener",
+			src:  "[programs]\nopen = [\"x{line}\", \"{paths}\"]\n",
+			want: `programs.open: the program comes first, before the placeholders`,
+		},
+		{
+			name: "an empty program",
+			src:  "[programs]\neditor = [\"\", \"{paths}\"]\n",
+			want: `config.toml:2:11: programs.editor: the program is empty`,
+		},
+		{
+			name: "paths inside an argument of the editor",
+			src:  "[programs]\neditor = [\"vim\", \"--file={paths}\"]\n",
+			want: `config.toml:2:18: programs.editor: {paths} must be an argument on its own, as it becomes one argument for each path`,
+		},
+		{
+			name: "too many log rows",
+			src:  "[log]\nrows = 11\n",
+			want: `config.toml:2:8: log.rows is from 0 to 10, not 11`,
+		},
+		{
+			name: "fewer than no log rows",
+			src:  "[log]\nrows = -1\n",
+			want: `log.rows is from 0 to 10, not -1`,
+		},
+		{
+			name: "log rows that are not a number",
+			src:  "[log]\nrows = \"4\"\n",
+			want: `config.toml:2:8: log.rows must be a number, got string`,
 		},
 		{
 			name: "a theme that does not exist",

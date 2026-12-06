@@ -20,6 +20,7 @@ A listing that changes under the cursor moves rows. A cursor kept on a row numbe
 - The preview and the viewer follow the same rule: only the result of their latest read is shown.
 - The cursor is tied to the name of a file on disk, not to a row. When a read adds or removes rows, it stays on the same file. When that file goes away from outside, its row stays as it was last seen, marked as gone, with the cursor on it, until the cursor leaves; an operation on a gone row is refused with the reason.
 - Until the user moves the cursor with a key or the mouse, it stays on its row, so that a listing filled in after its names does not move it.
+- Where a tab orders its rows by size or by time, the cursor follows the name of its file from the first listing on, moved or not. A listing filled in after its names, sent with no size or time, then moves rows, and so does a poll that sees a size or a time change; a cursor kept on its row would stand on another file while operations are allowed. In an order by name or by extension, which a listing filled in does not change, the rule above holds.
 
 [engine_test.go](../../internal/engine/engine_test.go) holds the rules for directories, and [tui_test.go](../../internal/tui/tui_test.go) those for the cursor.
 

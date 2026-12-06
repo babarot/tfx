@@ -146,7 +146,7 @@ func TestNothingActsOnATabBeingRead(t *testing.T) {
 			_ = os.Remove(out)
 			m, f := start(t, keymap.Default(), 100, 24, func(s *Settings) {
 				s.Actions = actions
-				s.Trash, s.Open, s.Editor = args(out, "{paths}"), args(out), args(out)
+				s.Trash, s.Open, s.Editor = args(out, "{paths}"), args(out, "{paths}"), args(out, "{paths}")
 			})
 			result(m, f, leftView, fixture()...)
 			result(m, f, rightView, fixture()...)

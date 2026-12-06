@@ -177,8 +177,11 @@ func screenSettings(cfg config.File, dir, home string, getenv func(string) strin
 		NewTabDir:    cfg.Tabs.NewDir,
 		Migemo:       migemoLoader(cfg.Search.MigemoDict, home),
 		Actions:      tuiActions(cfg.Actions),
-		Editor:       editor(getenv("EDITOR")),
-		Open:         opener(runtime.GOOS),
+		Sort:         tui.Sort{By: cfg.Pane.Sort, Reverse: cfg.Pane.SortReverse, DirsFirst: cfg.Pane.DirsFirst},
+		ShowHidden:   cfg.Pane.ShowHidden,
+		LogRows:      cfg.Log.Rows,
+		Editor:       editor(cfg.Programs.Editor, getenv),
+		Open:         opener(cfg.Programs.Open, runtime.GOOS),
 		// WezTerm answers the kitty graphics query but does not draw the
 		// placeholders; a multiplexer may set TERM_PROGRAM to itself.
 		NoPlaceholders: getenv("TERM_PROGRAM") == "WezTerm" || getenv("WEZTERM_PANE") != "",
@@ -291,24 +294,45 @@ func tuiActions(as []config.Action) []tui.Action {
 	return out
 }
 
-// editor is $EDITOR as its words, as a shell would split a plain one; vi
-// when it is not set.
-func editor(env string) []string {
-	if f := strings.Fields(env); len(f) > 0 {
-		return f
+// editor is the editor: set, [programs] editor, or with none set $VISUAL
+// or $EDITOR as its words, as a shell would split a plain one, or vi when
+// neither is set. The paths go at the end when it has neither {paths} nor
+// {path}.
+func editor(set []string, getenv func(string) string) []string {
+	if len(set) > 0 {
+		return withPaths(set)
 	}
-	return []string{"vi"}
+	for _, env := range []string{"VISUAL", "EDITOR"} {
+		if f := strings.Fields(getenv(env)); len(f) > 0 {
+			return withPaths(f)
+		}
+	}
+	return withPaths([]string{"vi"})
 }
 
-// opener is the program that opens a file with the default app of goos.
-func opener(goos string) []string {
+// opener is the program that opens a file with its app: set, [programs]
+// open, or with none set the default app of goos; none when goos has no
+// way to. The path goes at the end when it has neither {paths} nor {path}.
+func opener(set []string, goos string) []string {
+	if len(set) > 0 {
+		return withPaths(set)
+	}
 	switch goos {
 	case "darwin":
-		return []string{"open"}
+		return withPaths([]string{"open"})
 	case "linux", "freebsd", "openbsd", "netbsd":
-		return []string{"xdg-open"}
+		return withPaths([]string{"xdg-open"})
 	}
 	return nil
+}
+
+// withPaths is argv with {paths} at the end, unless it already takes the
+// files: with {paths}, or with {path} in an argument.
+func withPaths(argv []string) []string {
+	if slices.ContainsFunc(argv, func(a string) bool { return a == config.Paths || strings.Contains(a, "{path}") }) {
+		return slices.Clone(argv)
+	}
+	return append(slices.Clone(argv), config.Paths)
 }
 
 // startDir is the directory the panes start in: dir, or the working

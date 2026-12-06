@@ -117,7 +117,7 @@ func TestActionInPaletteAndHelp(t *testing.T) {
 // edit gives the editor the terminal with the file, and refuses a
 // directory; a terminal action is not counted as running.
 func TestEdit(t *testing.T) {
-	m, _ := loaded(t, func(s *Settings) { s.Editor = []string{"vim", "-p"} })
+	m, _ := loaded(t, func(s *Settings) { s.Editor = []string{"vim", "-p", "{paths}"} })
 	onto(t, m, "docs")
 	press(m, "e")
 	if !strings.Contains(screen(m), "edit: docs is a directory") {
@@ -188,7 +188,7 @@ func TestEditHidesImages(t *testing.T) {
 // leaves the marks.
 func TestOpenManyAndMarks(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out")
-	m, _ := loaded(t, withActions(t.TempDir(), Action{Key: "z", Name: "make", Run: args(out, "{print}")}), func(s *Settings) { s.Open = []string{"true"} })
+	m, _ := loaded(t, withActions(t.TempDir(), Action{Key: "z", Name: "make", Run: args(out, "{print}")}), func(s *Settings) { s.Open = []string{"true", "{paths}"} })
 	onto(t, m, "docs")
 	press(m, "space", "space", "space", "space", "space", "space")
 	press(m, "z")

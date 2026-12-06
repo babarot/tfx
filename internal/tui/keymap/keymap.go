@@ -73,6 +73,8 @@ var Defaults = []Def{
 	{"preview", ScopeGlobal, []string{"v"}, "preview"},
 	{"drives", ScopeGlobal, []string{"L"}, "drives"},
 	{"jobs", ScopeGlobal, []string{"J"}, "jobs"},
+	// Shows or hides the log area under the panes.
+	{"toggle_log", ScopeGlobal, []string{"ctrl+l"}, "log"},
 
 	{"up", ScopeNav, []string{"up", "k"}, "up"},
 	{"down", ScopeNav, []string{"down", "j"}, "down"},
@@ -95,12 +97,16 @@ var Defaults = []Def{
 	{"rename", ScopePane, []string{"r"}, "rename"},
 	{"mkdir", ScopePane, []string{"K"}, "make a directory"},
 	{"extract", ScopePane, []string{"U"}, "extract"},
-	{"edit", ScopePane, []string{"e"}, "$EDITOR"},
+	{"edit", ScopePane, []string{"e"}, "editor"},
 	{"open_app", ScopePane, []string{"O"}, "default app"},
 	{"copy_path", ScopePane, []string{"Y"}, "copy path"},
 	{"retry", ScopePane, []string{"R"}, "retry"},
 	{"search", ScopePane, []string{"/"}, "search"},
 	{"search_next", ScopePane, []string{"n"}, "next match"},
+	// How the tab shown lists its directory: the hidden files shown or
+	// not, and the order chosen from a list.
+	{"toggle_hidden", ScopePane, []string{"."}, "hidden files"},
+	{"sort", ScopePane, []string{"s"}, "sort"},
 	// The tabs of the active pane: up to nine, a new one right of the one
 	// shown. The last tab of a pane is not closed.
 	{"new_tab", ScopePane, []string{"t"}, "new tab"},

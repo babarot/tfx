@@ -94,10 +94,19 @@ type Settings struct {
 	SavePlaces func([]string) error
 	// Actions are the commands of the config file's [[actions]].
 	Actions []Action
-	// Editor is the editor and its arguments, before the paths.
+	// Sort is the order a new tab lists its rows in, and ShowHidden
+	// whether it shows the hidden files ([pane]).
+	Sort       Sort
+	ShowHidden bool
+	// LogRows is how many records the log area shows; 0 starts with it
+	// hidden ([log] rows).
+	LogRows int
+	// Editor is the editor and its arguments, with the placeholders
+	// command.Expand replaces: {paths} among them.
 	Editor []string
-	// Open is the program that opens a file with the system's default
-	// app, before the path; none when there is no such program.
+	// Open is the program that opens a file with its app and its
+	// arguments, as Editor, run for each file; none when there is no
+	// such program.
 	Open []string
 	// Migemo loads the migemo dictionary; nil when there is none.
 	Migemo func() (*migemo.Dict, error)
@@ -202,6 +211,9 @@ type Model struct {
 	lowColor bool
 	gfx      func(seq string) tea.Cmd
 
+	// logShown says the log area is shown, room given (see logHeight).
+	logShown bool
+
 	width, height int
 	// light is true once the terminal says its background is light.
 	light bool
@@ -210,7 +222,10 @@ type Model struct {
 
 // New makes the screen.
 func New(eng Engine, km keymap.Map, log *slog.Logger, set Settings) *Model {
-	m := &Model{eng: eng, km: km, log: log, set: set, loc: set.Location, now: set.Now}
+	if set.Sort.By == "" {
+		set.Sort.By = SortName
+	}
+	m := &Model{eng: eng, km: km, log: log, set: set, loc: set.Location, now: set.Now, logShown: set.LogRows > 0}
 	if m.loc == nil {
 		m.loc = time.Local
 	}
@@ -226,8 +241,7 @@ func New(eng Engine, km keymap.Map, log *slog.Logger, set Settings) *Model {
 	m.jobs, m.retried, m.hidden, m.leftSaid = map[uint64]engine.Job{}, map[uint64]bool{}, map[uint64]string{}, map[string]bool{}
 	m.paces, m.stopping = map[uint64]*jobPace{}, map[uint64]bool{}
 	for _, pn := range m.panes {
-		p := pn.tab()
-		p.run = set.Run
+		m.setUp(pn.tab())
 	}
 	return m
 }

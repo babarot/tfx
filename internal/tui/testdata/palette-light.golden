@@ -14,7 +14,7 @@
 │   がぎ.txt            │ previous tab                                  [  │   12B 26-12-04 08:30  │
 │                       │ preview                                       v  │                       │
 │                       │ extract                                       U  │                       │
-│                       │ $EDITOR                                       e  │                       │
+│                       │ editor                                        e  │                       │
 ╰───────────────────────│ search                                        /  │────────────────── 1/9 ╯
 ╭ log ──────────────────│ next match                                    n  │───────────────────────╮
 │                       │ drives                                        L  │                       │

@@ -16,6 +16,34 @@ one of `other`, `split` · Default: `"other"`
 
 Where the preview is shown: "other" in place of the other pane, "split" below both panes.
 
+## [pane]
+
+How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default.
+
+### pane.show_hidden
+
+`true` or `false` · Default: `false`
+
+Show the hidden files: those whose names start with a dot. Files a stopped tfx left behind are shown either way.
+
+### pane.sort
+
+one of `name`, `modified`, `size`, `extension` · Default: `"name"`
+
+What the rows are ordered by: "name", "modified" (the newest first), "size" (the largest first), or "extension". Rows that are the same by it go by name.
+
+### pane.sort_reverse
+
+`true` or `false` · Default: `false`
+
+Turn the order around.
+
+### pane.dirs_first
+
+`true` or `false` · Default: `true`
+
+List the directories before the files, each in the order; with false they are among the files.
+
 ## [tabs]
 
 The tabs of each pane, above it: up to nine, each a directory of its own with its own cursor and marks.
@@ -41,6 +69,22 @@ Sending files to the trash. tfx runs a command for it, since the trash works dif
 list of strings: a command and its arguments · Example: `["gomi", "{paths}"]`
 
 The command that sends files to the trash, and its arguments. {paths} becomes the paths, one argument each. It is run without a shell. With none set, the trash key does nothing but say so: deleting instead could not be undone.
+
+## [programs]
+
+The programs that open files: the editor (edit) and the default app (open_app). Each is run without a shell. {paths} becomes the paths, one argument each, and {path} the path of the one file acted on; with neither, the paths go at the end. {line} becomes the line to open the file at, which is 1 from a pane, and a program without it is given no line.
+
+### programs.editor
+
+list of strings: a program and its arguments · Example: `["nvim", "+{line}", "{paths}"]`
+
+The editor, and its arguments. With none set, it is $VISUAL, then $EDITOR, then vi, each given the paths at the end and no line.
+
+### programs.open
+
+list of strings: a program and its arguments · Example: `["xdg-open", "{paths}"]`
+
+The program that opens a file with its app, and its arguments. It is run once for each file. With none set, it is the system's: open on macOS, xdg-open elsewhere.
 
 ## [search]
 
@@ -70,13 +114,19 @@ The theme on a light terminal background.
 
 ## [log]
 
-The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs). It names the files each operation acted on, so read it before you paste it anywhere.
+The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes. It names the files each operation acted on, so read it before you paste it anywhere.
 
 ### log.level
 
 one of `debug`, `info`, `warn`, `error` · Default: `"info"`
 
 What is written to the log file. --debug and TFX_LOG_LEVEL win over it.
+
+### log.rows
+
+a number from 0 to 10 · Default: `4`
+
+How many records the log area shows, or 0 to start with it hidden, which toggle_log then shows at 4. toggle_log shows and hides it; a terminal of fewer than 20 rows never shows it.
 
 ## [[actions]]
 
@@ -89,6 +139,7 @@ Commands of your own, run on the files of the active pane, in its directory, wit
 | `{dir}` | the directory of the active pane |
 | `{other}` | the directory of the other pane |
 | `{paths}` | the paths of the marked files, or of the file under the cursor, one argument each |
+| `{line}` | the line to open the file at, which is 1 from a pane |
 
 Example:
 
@@ -114,6 +165,7 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 | `preview` | `v` | preview |
 | `drives` | `L` | drives |
 | `jobs` | `J` | jobs |
+| `toggle_log` | `ctrl+l` | log |
 
 ### Moving, everywhere
 
@@ -141,12 +193,14 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 | `rename` | `r` | rename |
 | `mkdir` | `K` | make a directory |
 | `extract` | `U` | extract |
-| `edit` | `e` | $EDITOR |
+| `edit` | `e` | editor |
 | `open_app` | `O` | default app |
 | `copy_path` | `Y` | copy path |
 | `retry` | `R` | retry |
 | `search` | `/` | search |
 | `search_next` | `n` | next match |
+| `toggle_hidden` | `.` | hidden files |
+| `sort` | `s` | sort |
 | `new_tab` | `t` | new tab |
 | `close_tab` | `x` | close tab |
 | `next_tab` | `]` | next tab |

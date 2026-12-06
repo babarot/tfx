@@ -170,6 +170,7 @@ func start(t *testing.T, km keymap.Map, w, h int, opts ...startOpt) (*Model, *fa
 		Dir: "/home/me/src/tfx", Home: "/home/me", Location: time.UTC,
 		Now:        func() time.Time { return clock },
 		TabNumbers: true, NewTabDir: NewTabCurrent,
+		Sort: DefaultSort, LogRows: 4,
 	}
 	for _, o := range opts {
 		o(&set)
@@ -540,7 +541,7 @@ func TestNamesAreShownSafely(t *testing.T) {
 // Rows are directories first, then by name without regard to case.
 func TestOrder(t *testing.T) {
 	var got []string
-	for _, r := range rowsOf([]model.Entry{file("b", 0), file("A", 0), dir("z"), file("a", 0), dir("Y")}) {
+	for _, r := range arrange(rowsOf([]model.Entry{file("b", 0), file("A", 0), dir("z"), file("a", 0), dir("Y")}), DefaultSort, true) {
 		got = append(got, r.Name)
 	}
 	if want := []string{"Y", "z", "A", "a", "b"}; !slices.Equal(got, want) {

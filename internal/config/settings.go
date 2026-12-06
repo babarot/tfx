@@ -60,6 +60,13 @@ type (
 	// which "{paths}" becomes the paths acted on, one argument each. An
 	// empty list is no command.
 	commandKind struct{}
+	// programKind is a program that opens files and its arguments, as a
+	// list of strings, which may hold the placeholders: the paths go at
+	// the end when it has neither "{paths}" nor "{path}". An empty list is
+	// tfx's own choice.
+	programKind struct{}
+	// rangeKind is a whole number from Min to Max.
+	rangeKind struct{ Min, Max int }
 )
 
 func (k enumKind) check(key string, v any) Problems { return oneOf(key, as[string](v), k.Values) }
@@ -105,9 +112,53 @@ func (commandKind) toml(v any) string {
 }
 func (commandKind) words() string { return "list of strings: a command and its arguments" }
 
+func (programKind) check(key string, v any) Problems {
+	argv := as[[]string](v)
+	if len(argv) == 0 {
+		return nil
+	}
+	at := func(i int, format string, args ...any) Problem {
+		return Problem{Key: strings.Split(key, "."), Index: i, Message: key + ": " + fmt.Sprintf(format, args...)}
+	}
+	var ps Problems
+	if strings.TrimSpace(argv[0]) == "" {
+		ps = append(ps, at(0, "the program is empty"))
+	} else if isPlaceholder(argv[0]) {
+		ps = append(ps, at(0, "the program comes first, before the placeholders"))
+	}
+	for i, arg := range argv {
+		if arg != Paths && strings.Contains(arg, Paths) {
+			ps = append(ps, at(i, "%s must be an argument on its own, as it becomes one argument for each path", Paths))
+		}
+	}
+	return ps
+}
+func (programKind) toml(v any) string { return commandKind{}.toml(v) }
+func (programKind) words() string {
+	return "list of strings: a program and its arguments"
+}
+
+func (k rangeKind) check(key string, v any) Problems {
+	if n := as[int](v); n < k.Min || n > k.Max {
+		return Problems{problem(key, "%s is from %d to %d, not %d", key, k.Min, k.Max, n)}
+	}
+	return nil
+}
+func (rangeKind) toml(v any) string { return fmt.Sprintf("%d", v) }
+func (k rangeKind) words() string   { return fmt.Sprintf("a number from %d to %d", k.Min, k.Max) }
+
+// isPlaceholder reports whether arg holds one of the placeholders.
+func isPlaceholder(arg string) bool {
+	return slices.ContainsFunc(Placeholders, func(p struct{ Name, Doc string }) bool { return strings.Contains(arg, p.Name) })
+}
+
 // Paths is the argument of a command that becomes the paths acted on, one
 // argument each.
 const Paths = "{paths}"
+
+// Line is the argument, or the part of one, that becomes the line to open
+// a file at.
+const Line = "{line}"
 
 // Off turns off a setting that takes a path.
 const Off = "off"
@@ -117,22 +168,36 @@ var logLevels = []string{"debug", "info", "warn", "error"}
 
 var tables = []table{
 	{"preview", "The preview of the file under the cursor."},
+	{"pane", "How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default."},
 	{"tabs", "The tabs of each pane, above it: up to nine, each a directory of its own with its own cursor and marks."},
 	{"trash", "Sending files to the trash. tfx runs a command for it, since the trash works differently on each system and for each person: gomi, trash-cli's trash-put, macOS's trash."},
+	{"programs", "The programs that open files: the editor (edit) and the default app (open_app). Each is run without a shell. {paths} becomes the paths, one argument each, and {path} the path of the one file acted on; with neither, the paths go at the end. {line} becomes the line to open the file at, which is 1 from a pane, and a program without it is given no line."},
 	{"search", "Searching the names in a pane as they are typed."},
 	{"theme", "The colors. tfx uses the theme's colors alone, not LS_COLORS, so a file looks the same on every terminal."},
-	{"log", "The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs). It names the files each operation acted on, so read it before you paste it anywhere."},
+	{"log", "The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes. It names the files each operation acted on, so read it before you paste it anywhere."},
 }
 
 var settings = []setting{
 	{Key: "preview.position", Kind: enumKind{[]string{"other", "split"}}, Value: func(f File) any { return f.Preview.Position },
 		Doc: `Where the preview is shown: "other" in place of the other pane, "split" below both panes.`},
+	{Key: "pane.show_hidden", Kind: boolKind{}, Value: func(f File) any { return f.Pane.ShowHidden },
+		Doc: `Show the hidden files: those whose names start with a dot. Files a stopped tfx left behind are shown either way.`},
+	{Key: "pane.sort", Kind: enumKind{SortOrders}, Value: func(f File) any { return f.Pane.Sort },
+		Doc: `What the rows are ordered by: "name", "modified" (the newest first), "size" (the largest first), or "extension". Rows that are the same by it go by name.`},
+	{Key: "pane.sort_reverse", Kind: boolKind{}, Value: func(f File) any { return f.Pane.SortReverse },
+		Doc: `Turn the order around.`},
+	{Key: "pane.dirs_first", Kind: boolKind{}, Value: func(f File) any { return f.Pane.DirsFirst },
+		Doc: `List the directories before the files, each in the order; with false they are among the files.`},
 	{Key: "tabs.show_numbers", Kind: boolKind{}, Value: func(f File) any { return f.Tabs.ShowNumbers },
 		Doc: `Put each tab's number before its name: the keys of tab_1 to tab_9 (1 to 9) show the tab of that number.`},
 	{Key: "tabs.new_dir", Kind: enumKind{[]string{"current", "home", "start"}}, Value: func(f File) any { return f.Tabs.NewDir },
 		Doc: `The directory a new tab opens: "current" that of the tab shown, "home" the home directory, "start" the one tfx started in.`},
 	{Key: "trash.command", Kind: commandKind{}, Value: func(f File) any { return f.Trash.Command }, Example: `["gomi", "{paths}"]`,
 		Doc: `The command that sends files to the trash, and its arguments. {paths} becomes the paths, one argument each. It is run without a shell. With none set, the trash key does nothing but say so: deleting instead could not be undone.`},
+	{Key: "programs.editor", Kind: programKind{}, Value: func(f File) any { return f.Programs.Editor }, Example: `["nvim", "+{line}", "{paths}"]`,
+		Doc: `The editor, and its arguments. With none set, it is $VISUAL, then $EDITOR, then vi, each given the paths at the end and no line.`},
+	{Key: "programs.open", Kind: programKind{}, Value: func(f File) any { return f.Programs.Open }, Example: `["xdg-open", "{paths}"]`,
+		Doc: `The program that opens a file with its app, and its arguments. It is run once for each file. With none set, it is the system's: open on macOS, xdg-open elsewhere.`},
 	{Key: "search.migemo_dict", Kind: offPathKind{}, Value: func(f File) any { return f.Search.MigemoDict },
 		Doc: `A migemo dictionary, so that a search typed in romaji finds Japanese names, or "off". It is C/Migemo's migemo-dict in UTF-8, which the cmigemo package installs (share/migemo/utf-8/migemo-dict); ~ is the home directory.`},
 	{Key: "theme.dark", Kind: enumKind{theme.Names()}, Value: func(f File) any { return f.Theme.Dark },
@@ -141,6 +206,8 @@ var settings = []setting{
 		Doc: `The theme on a light terminal background.`},
 	{Key: "log.level", Kind: enumKind{logLevels}, Value: func(f File) any { return f.Log.Level },
 		Doc: `What is written to the log file. --debug and TFX_LOG_LEVEL win over it.`},
+	{Key: "log.rows", Kind: rangeKind{0, MaxLogRows}, Value: func(f File) any { return f.Log.Rows },
+		Doc: `How many records the log area shows, or 0 to start with it hidden, which toggle_log then shows at 4. toggle_log shows and hides it; a terminal of fewer than 20 rows never shows it.`},
 }
 
 // checkSettings checks every setting of f against its kind.
@@ -193,6 +260,7 @@ var Placeholders = []struct{ Name, Doc string }{
 	{"{dir}", "the directory of the active pane"},
 	{"{other}", "the directory of the other pane"},
 	{Paths, "the paths of the marked files, or of the file under the cursor, one argument each"},
+	{Line, "the line to open the file at, which is 1 from a pane"},
 }
 
 // checkActions reports what is wrong with [[actions]]: a missing name or
@@ -218,7 +286,7 @@ func checkActions(as []Action) Problems {
 			ps = append(ps, Problem{Key: []string{"actions"}, Element: i + 1, Index: -1, AtKey: true, Message: fmt.Sprintf("actions: %q needs run, the program and its arguments", a.Name)})
 			continue
 		}
-		if slices.ContainsFunc(Placeholders, func(p struct{ Name, Doc string }) bool { return strings.Contains(a.Run[0], p.Name) }) {
+		if isPlaceholder(a.Run[0]) {
 			at(i, "run", 0, "actions.run: the program comes first, before the placeholders")
 		}
 		for j, arg := range a.Run {

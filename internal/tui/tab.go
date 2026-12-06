@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"cmp"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,11 +42,17 @@ type tab struct {
 	loaded bool
 	err    error
 	vol    model.Volume
-	// list is the directory as last read, sorted; gone, when set, is
+	// all are the rows of the directory as last read, in no order, and
+	// list those of them shown, in the tab's order; gone, when set, is
 	// shown at goneAt among them.
+	all    []row
 	list   []row
 	gone   *row
 	goneAt int
+	// sort is the order of list, and showHidden says it has the hidden
+	// files: the tab's own, kept as it opens other directories.
+	sort       Sort
+	showHidden bool
 	// cursor is the index of the row under the cursor, and cursorName its
 	// name on the disk. -1 is the parent row, which is not an entry: no
 	// row is under the cursor there, so nothing that acts on the row under
@@ -214,7 +219,7 @@ func (p *tab) open(eng Engine, dir, back, from string) {
 	p.path = filepath.Clean(dir)
 	p.gen = eng.Open(p.view, p.path)
 	p.loaded, p.err, p.partial = false, nil, false
-	p.list, p.gone = nil, nil
+	p.all, p.list, p.gone = nil, nil, nil
 	p.cursor, p.cursorName, p.touched, p.top = 0, "", false, 0
 	p.marks = map[string]bool{}
 	p.renaming = map[uint64]bool{}
@@ -271,7 +276,7 @@ func (p *tab) apply(ev engine.Event, now time.Time) (ok bool, failed error) {
 		}
 		p.partial = false
 		p.err = ev.Err
-		p.list, p.gone, p.listed = nil, nil, false
+		p.all, p.list, p.gone, p.listed = nil, nil, nil, false
 		p.cursor, p.cursorName = p.low(), ""
 		return true, nil
 	}
@@ -285,17 +290,14 @@ func (p *tab) apply(ev engine.Event, now time.Time) (ok bool, failed error) {
 		p.from = ""
 	}
 	prev := p.list
-	p.list = rowsOf(p.shown(ev.Listing.Entries))
+	p.all = rowsOf(p.shown(ev.Listing.Entries))
 	if ev.Listing.Partial {
-		for i := range p.list {
-			p.list[i].pending = true
+		for i := range p.all {
+			p.all[i].pending = true
 		}
 	}
-	for n := range p.marks {
-		if p.index(n) < 0 {
-			delete(p.marks, n)
-		}
-	}
+	p.list = arrange(p.all, p.sort, p.showHidden)
+	p.dropMarks()
 	if settled {
 		p.markFresh(prev, now)
 	}
@@ -313,9 +315,13 @@ func (p *tab) apply(ev engine.Event, now time.Time) (ok bool, failed error) {
 			p.touched = true
 		}
 		p.back = ""
-	case !p.touched:
-		// The cursor keeps its row.
-		p.gone = nil
+	case !p.touched && !p.sort.byAttributes() && p.gone == nil:
+		// The cursor keeps its row. In an order by size or time it
+		// follows its file instead, as a moved one does: a listing that
+		// fills in the sizes and times of names sent first, or a poll that
+		// sees one change, moves rows there. A gone row, which such an
+		// order may have left under an untouched cursor before the order
+		// was changed, stays until the cursor leaves it.
 	default:
 		p.follow(prev)
 	}
@@ -392,6 +398,20 @@ func (p *tab) markFresh(prev []row, now time.Time) {
 	}
 }
 
+// dropMarks takes away the marks of names list does not have: gone from
+// the directory, or hidden. A file not shown is not acted on. It returns
+// how many it took away.
+func (p *tab) dropMarks() int {
+	n := 0
+	for name := range p.marks {
+		if p.index(name) < 0 {
+			delete(p.marks, name)
+			n++
+		}
+	}
+	return n
+}
+
 // index is where the entry named n is in list, -1 when it is not there.
 func (p *tab) index(n string) int {
 	return slices.IndexFunc(p.list, func(r row) bool { return r.Name == n })
@@ -408,25 +428,12 @@ func (p *tab) shown(es []model.Entry) []model.Entry {
 	return slices.DeleteFunc(slices.Clone(es), func(e model.Entry) bool { return strings.HasPrefix(e.Name, mine) })
 }
 
-// rowsOf are entries as rows, in the order a tab shows them: directories
-// first, then by the shown name without regard to case.
+// rowsOf are entries as rows, in the order of es (see arrange).
 func rowsOf(es []model.Entry) []row {
 	rs := make([]row, len(es))
 	for i, e := range es {
 		rs[i] = row{Entry: e, disp: name.Display(e.Name), left: leftByBB(e.Name)}
 	}
-	slices.SortStableFunc(rs, func(a, b row) int {
-		if ad, bd := a.Kind == model.KindDir, b.Kind == model.KindDir; ad != bd {
-			if ad {
-				return -1
-			}
-			return 1
-		}
-		if c := cmp.Compare(strings.ToLower(a.disp), strings.ToLower(b.disp)); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.Name, b.Name)
-	})
 	return rs
 }
 

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -94,6 +95,12 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		m.startSearch()
 	case "search_next":
 		m.searchNext()
+	case "toggle_hidden":
+		m.toggleHidden(p)
+	case "sort":
+		m.openPopup(newSortPopup(p))
+	case "toggle_log":
+		m.toggleLog()
 	case "preview":
 		m.preview.on = !m.preview.on
 		if !m.preview.on {
@@ -182,10 +189,31 @@ func (m *Model) bodyHeight() int {
 	return max(m.height-2-m.logHeight(), 0)
 }
 
-// logHeight is how many rows the log area takes: none on a short terminal.
+// logHeight is how many rows the log area takes, its frame included: none
+// while it is hidden, and none on a short terminal.
 func (m *Model) logHeight() int {
-	if m.height >= logMinHeight {
-		return logHeight
+	if rows := m.logRows(); rows > 0 && m.height >= logMinHeight {
+		return rows + 2
 	}
 	return 0
+}
+
+// logRows is how many records the log area shows while it is shown, room
+// given: as the settings say, or defaultLogRows when they start it hidden.
+func (m *Model) logRows() int {
+	switch {
+	case !m.logShown:
+		return 0
+	case m.set.LogRows > 0:
+		return m.set.LogRows
+	}
+	return defaultLogRows
+}
+
+// toggleLog shows or hides the log area.
+func (m *Model) toggleLog() {
+	m.logShown = !m.logShown
+	if m.logShown && m.height < logMinHeight {
+		m.line.Say(m.now(), fmt.Sprintf("the log area shows on a terminal of %d rows or more", logMinHeight))
+	}
 }

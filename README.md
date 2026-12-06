@@ -19,7 +19,7 @@ tfx is at an early stage. It runs on macOS and Linux.
 - A preview and a viewer: text highlighted, binary as hex, and images drawn in the terminal (with the kitty graphics protocol where the terminal has it, and half blocks elsewhere)
 - Search as you type, with romaji finding Japanese names through migemo
 - Zip files opened as read-only directories, and extracted
-- Your own commands in the config file, and `$EDITOR` and the default app on the files
+- Your own commands in the config file, and your editor and the default app on the files
 - `?` lists the keys, and `ctrl+p` runs any action by its name
 
 ## Install
@@ -51,7 +51,7 @@ The keys are those of a pane unless a popup is open. These are the ones used mos
 | `v` | preview |
 | `t` `x` `[` `]` `1`–`9` | new tab, close tab, previous and next tab, tab by number |
 | `L` / `J` | volumes and places / jobs |
-| `e` / `O` / `Y` | `$EDITOR` / default app / copy the path |
+| `e` / `O` / `Y` | editor / default app / copy the path |
 | `U` | extract a zip |
 | `q` | quit |
 

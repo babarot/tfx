@@ -27,12 +27,14 @@ import (
 // File is the config file, every setting at its default where the file
 // leaves it out.
 type File struct {
-	Preview Preview `toml:"preview"`
-	Tabs    Tabs    `toml:"tabs"`
-	Trash   Trash   `toml:"trash"`
-	Search  Search  `toml:"search"`
-	Theme   Theme   `toml:"theme"`
-	Log     Log     `toml:"log"`
+	Preview  Preview  `toml:"preview"`
+	Pane     Pane     `toml:"pane"`
+	Tabs     Tabs     `toml:"tabs"`
+	Trash    Trash    `toml:"trash"`
+	Programs Programs `toml:"programs"`
+	Search   Search   `toml:"search"`
+	Theme    Theme    `toml:"theme"`
+	Log      Log      `toml:"log"`
 	// Actions are the commands of [[actions]], in the order of the file.
 	Actions []Action `toml:"actions"`
 	// Keys are the keys set for each action, by its name; the keymap
@@ -46,6 +48,22 @@ type Preview struct {
 	Position string `toml:"position"`
 }
 
+// Pane is how a pane lists a directory, as each new tab starts: a tab
+// changes its own with keys.
+type Pane struct {
+	// ShowHidden shows the names that start with a dot.
+	ShowHidden bool `toml:"show_hidden"`
+	// Sort is what the rows are ordered by: one of SortOrders.
+	Sort string `toml:"sort"`
+	// SortReverse turns the order around.
+	SortReverse bool `toml:"sort_reverse"`
+	// DirsFirst lists the directories before the files.
+	DirsFirst bool `toml:"dirs_first"`
+}
+
+// SortOrders are the values of [pane] sort.
+var SortOrders = []string{"name", "modified", "size", "extension"}
+
 type Tabs struct {
 	// ShowNumbers puts each tab's number before its name.
 	ShowNumbers bool `toml:"show_numbers"`
@@ -57,6 +75,15 @@ type Tabs struct {
 type Trash struct {
 	// Command is the command and its arguments; none when empty.
 	Command []string `toml:"command"`
+}
+
+// Programs are the programs that open files: the editor and the default
+// app. Each is a command and its arguments; empty for tfx's own choice.
+type Programs struct {
+	// Editor is the editor; $VISUAL, $EDITOR or vi when empty.
+	Editor []string `toml:"editor"`
+	// Open opens a file with its app; the system's way when empty.
+	Open []string `toml:"open"`
 }
 
 type Search struct {
@@ -88,7 +115,13 @@ type Theme struct {
 
 type Log struct {
 	Level string `toml:"level"`
+	// Rows is how many records the log area shows; 0 hides it.
+	Rows int `toml:"rows"`
 }
+
+// MaxLogRows is the most rows [log] rows takes: more would leave the panes
+// too few on a terminal of an ordinary height.
+const MaxLogRows = 10
 
 // KeyList is the keys set for an action: a key or a list of keys in the
 // file. Err says why the value is not one.
@@ -100,24 +133,27 @@ type KeyList struct {
 // doc is the file as it is decoded: File with [keys] left as written, for
 // the keymap to read.
 type doc struct {
-	Preview Preview        `toml:"preview"`
-	Tabs    Tabs           `toml:"tabs"`
-	Trash   Trash          `toml:"trash"`
-	Search  Search         `toml:"search"`
-	Theme   Theme          `toml:"theme"`
-	Log     Log            `toml:"log"`
-	Actions []Action       `toml:"actions"`
-	Keys    map[string]any `toml:"keys"`
+	Preview  Preview        `toml:"preview"`
+	Pane     Pane           `toml:"pane"`
+	Tabs     Tabs           `toml:"tabs"`
+	Trash    Trash          `toml:"trash"`
+	Programs Programs       `toml:"programs"`
+	Search   Search         `toml:"search"`
+	Theme    Theme          `toml:"theme"`
+	Log      Log            `toml:"log"`
+	Actions  []Action       `toml:"actions"`
+	Keys     map[string]any `toml:"keys"`
 }
 
 // Default is every setting at its default.
 func Default() File {
 	return File{
 		Preview: Preview{Position: "other"},
+		Pane:    Pane{Sort: "name", DirsFirst: true},
 		Tabs:    Tabs{ShowNumbers: true, NewDir: "current"},
 		Search:  Search{MigemoDict: Off},
 		Theme:   Theme{Dark: theme.DefaultDark, Light: theme.DefaultLight},
-		Log:     Log{Level: "info"},
+		Log:     Log{Level: "info", Rows: 4},
 	}
 }
 
@@ -183,11 +219,12 @@ func Load(path string) (File, error) {
 // the file in the mistakes reported.
 func Parse(path string, src []byte) (File, error) {
 	cfg := Default()
-	d := doc{Preview: cfg.Preview, Tabs: cfg.Tabs, Trash: cfg.Trash, Search: cfg.Search, Theme: cfg.Theme, Log: cfg.Log}
+	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Programs: cfg.Programs, Search: cfg.Search, Theme: cfg.Theme, Log: cfg.Log}
 	if err := toml.NewDecoder(bytes.NewReader(src)).DisallowUnknownFields().Decode(&d); err != nil {
 		return File{}, Report(path, decodeProblems(err))
 	}
-	cfg.Preview, cfg.Tabs, cfg.Trash, cfg.Search, cfg.Theme, cfg.Log = d.Preview, d.Tabs, d.Trash, d.Search, d.Theme, d.Log
+	cfg.Preview, cfg.Pane, cfg.Tabs, cfg.Trash, cfg.Programs = d.Preview, d.Pane, d.Tabs, d.Trash, d.Programs
+	cfg.Search, cfg.Theme, cfg.Log = d.Search, d.Theme, d.Log
 	cfg.Actions = d.Actions
 	cfg.Keys = keysFrom(d.Keys)
 	if ps := append(checkSettings(cfg), checkActions(cfg.Actions)...); len(ps) > 0 {

@@ -59,5 +59,7 @@ func run() error {
 		// As the config file has them by default.
 		TabNumbers: true,
 		NewTabDir:  tui.NewTabCurrent,
+		Sort:       tui.DefaultSort,
+		LogRows:    4,
 	})
 }

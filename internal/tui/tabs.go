@@ -62,7 +62,7 @@ func (m *Model) newTabIn(i int, dir, back string) {
 		return
 	}
 	t := newTab(pn.view)
-	t.run = m.set.Run
+	m.setUp(t)
 	pn.tab().hide()
 	pn.tabs = slices.Insert(pn.tabs, pn.at+1, t)
 	pn.at++
