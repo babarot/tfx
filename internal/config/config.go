@@ -59,7 +59,12 @@ type Pane struct {
 	SortReverse bool `toml:"sort_reverse"`
 	// DirsFirst lists the directories before the files.
 	DirsFirst bool `toml:"dirs_first"`
+	// View is how a tab shows its directory: one of Views.
+	View string `toml:"view"`
 }
+
+// Views are the values of [pane] view.
+var Views = []string{"list", "tree"}
 
 // SortOrders are the values of [pane] sort.
 var SortOrders = []string{"name", "modified", "size", "extension"}
@@ -149,7 +154,7 @@ type doc struct {
 func Default() File {
 	return File{
 		Preview: Preview{Position: "other"},
-		Pane:    Pane{Sort: "name", DirsFirst: true},
+		Pane:    Pane{Sort: "name", DirsFirst: true, View: "list"},
 		Tabs:    Tabs{ShowNumbers: true, NewDir: "current"},
 		Search:  Search{MigemoDict: Off},
 		Theme:   Theme{Dark: theme.DefaultDark, Light: theme.DefaultLight},

@@ -4,6 +4,8 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/babarot/tfx/internal/model"
 )
 
 // The mouse is always on. What is under the pointer is asked of the
@@ -151,6 +153,16 @@ func (m *Model) paneClick(i, x, y int) tea.Cmd {
 	at := p.top + y - 2
 	if at >= p.lines() {
 		return nil
+	}
+	// In a tree, a click on the mark of a directory opens or folds it.
+	if i := p.at(at); p.tree && p.loaded && i >= 0 {
+		r := p.rows()[i]
+		lead, glyph := treeCells(r, columnsFor(w-3))
+		if from := 1 + rowLead + lead; glyph && r.Kind == model.KindDir && !r.gone && x >= from && x < from+treeGlyph {
+			m.last = lastClick{}
+			m.toggleAt(p, i)
+			return nil
+		}
 	}
 	now := m.now()
 	double := m.last.occupied && m.last.pane == i && m.last.row == at && now.Sub(m.last.at) <= doubleClick

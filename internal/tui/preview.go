@@ -216,7 +216,7 @@ func (m *Model) previewTarget() (path string, size int64, key, why string) {
 	case r.Kind == model.KindOther:
 		return "", 0, "", r.disp + " is a device, a socket or a pipe"
 	}
-	path = filepath.Join(p.path, r.Name)
+	path = r.path()
 	return path, r.Size, fmt.Sprintf("%s\x00%d\x00%d", path, r.Size, r.ModTime.UnixNano()), ""
 }
 
@@ -632,6 +632,7 @@ func (m *Model) bye() tea.Cmd {
 	if m.cmdStop != nil {
 		m.cmdStop()
 	}
+	m.closeTrees()
 	var ids []int
 	for _, slot := range []*imageSlot{&m.preview.slot, m.viewSlot()} {
 		if slot != nil && slot.sent {

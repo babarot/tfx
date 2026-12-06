@@ -41,6 +41,9 @@ func (m *Model) showTab(i, at int) {
 func (m *Model) newTab(i int) {
 	cur := m.panes[i].tab()
 	dir, back := cur.path, cur.cursorName
+	if cur.cursorDir != cur.path {
+		back = ""
+	}
 	switch m.set.NewTabDir {
 	case NewTabHome:
 		dir, back = m.set.Home, ""
@@ -103,11 +106,12 @@ func (m *Model) cycleTab(i, d int) {
 	m.showTab(i, ((pn.at+d)%n+n)%n)
 }
 
-// stillReading refuses an operation on p while a tab shown again is read:
-// the rows it shows are as they were when it was hidden, and a file of the
-// same name may since have taken a marked file's place.
+// stillReading refuses an operation on p while a tab shown again is read,
+// or a directory open in its tree: the rows it shows are as they were when
+// it was hidden, and a file of the same name may since have taken a marked
+// file's place.
 func (m *Model) stillReading(p *tab) bool {
-	if !p.reshown {
+	if !p.stillReading() {
 		return false
 	}
 	m.line.Refuse(m.now(), "still reading "+m.shownPath(p.path))

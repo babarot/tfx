@@ -83,9 +83,15 @@ var Defaults = []Def{
 	{"page_up", ScopeNav, []string{"pgup", "ctrl+u"}, "page up"},
 	{"page_down", ScopeNav, []string{"pgdown", "ctrl+d"}, "page down"},
 
-	// Enters a directory or an archive, or shows a file in the viewer.
-	{"open", ScopePane, []string{"enter", "l"}, "open"},
-	{"parent", ScopePane, []string{"backspace", "h"}, "parent"},
+	// Enters a directory or an archive, or shows a file in the viewer. In
+	// a tree it makes the directory the tab's.
+	{"open", ScopePane, []string{"enter"}, "open"},
+	// Open in a list. In a tree, unfold opens a directory in place, or
+	// goes into it when it is open, and shows a file in the viewer; fold
+	// folds an open directory, or goes to the directory a row is in.
+	{"unfold", ScopePane, []string{"l", "right"}, "unfold"},
+	{"parent", ScopePane, []string{"backspace"}, "parent"},
+	{"fold", ScopePane, []string{"h", "left"}, "fold"},
 	{"switch_pane", ScopePane, []string{"tab"}, "pane"},
 	{"mark", ScopePane, []string{"space"}, "mark"},
 	{"copy", ScopePane, []string{"c"}, "copy"},
@@ -107,6 +113,8 @@ var Defaults = []Def{
 	// not, and the order chosen from a list.
 	{"toggle_hidden", ScopePane, []string{"."}, "hidden files"},
 	{"sort", ScopePane, []string{"s"}, "sort"},
+	// Shows the tab as a list or as a tree.
+	{"toggle_tree", ScopePane, []string{"T"}, "tree"},
 	// The tabs of the active pane: up to nine, a new one right of the one
 	// shown. The last tab of a pane is not closed.
 	{"new_tab", ScopePane, []string{"t"}, "new tab"},

@@ -40,6 +40,8 @@ type fakeEngine struct {
 	opened  map[engine.View][]string
 	gens    map[engine.View]uint64
 	reloads int
+	// forgotten are the views forgotten, in order.
+	forgotten []engine.View
 	// renames are the renames asked for: dir, from, to.
 	renames   [][3]string
 	renameErr error
@@ -108,6 +110,9 @@ func (f *fakeEngine) Open(v engine.View, path string) uint64 {
 }
 
 func (f *fakeEngine) Reload(engine.View) { f.reloads++ }
+
+// Forget records the views forgotten.
+func (f *fakeEngine) Forget(v engine.View) { f.forgotten = append(f.forgotten, v) }
 
 // Rename renames in the fake's own record, and fails with renameErr when
 // it is set.
@@ -772,3 +777,6 @@ func TestHAndL(t *testing.T) {
 		t.Errorf("back up with h, the cursor is on %q", got)
 	}
 }
+
+// hasMark says the entry named n of p's directory is marked.
+func hasMark(p *tab, n string) bool { return p.marks[filepath.Join(p.path, n)] }

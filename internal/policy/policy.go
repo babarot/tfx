@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/babarot/tfx/internal/model"
@@ -115,4 +116,31 @@ func Transfer(src, dst model.Identity, into bool) (Step, error) {
 // Inside reports whether the real path dst is src or inside it.
 func Inside(src, dst string) bool {
 	return dst == src || strings.HasPrefix(dst, strings.TrimSuffix(src, "/")+"/")
+}
+
+// Sources says why the paths cannot be copied or moved together into one
+// directory, or nil when they can: a directory and something under it are
+// both among them, which would be handled twice, or two of them in
+// different directories have names a volume may take for one, the same
+// but for case or Unicode form, which would go to the same place in the
+// destination, where a move told to overwrite would lose the first.
+func Sources(paths []string) error {
+	byName := map[string]string{}
+	for _, p := range paths {
+		for _, q := range paths {
+			if p != q && Inside(p, q) {
+				return fmt.Errorf("%s/ and something in it are both marked", path.Base(p))
+			}
+		}
+		n := path.Base(p)
+		key := cases.Fold().String(norm.NFC.String(n))
+		if o, ok := byName[key]; ok && o != p {
+			if on := path.Base(o); on != n {
+				return fmt.Errorf("two marked files are named %s and %s: a volume may take them for one name, and they would go to the same place", on, n)
+			}
+			return fmt.Errorf("two marked files are named %s: they would go to the same place", n)
+		}
+		byName[key] = p
+	}
+	return nil
 }

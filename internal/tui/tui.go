@@ -34,6 +34,8 @@ type Engine interface {
 	Open(v engine.View, path string) uint64
 	// Reload reads v's directory again.
 	Reload(v engine.View)
+	// Forget stops reading for v: no result of it comes after.
+	Forget(v engine.View)
 	// Events is where the results come.
 	Events() <-chan engine.Event
 	// Rename renames the entry from in dir to to, never onto another
@@ -98,6 +100,8 @@ type Settings struct {
 	// whether it shows the hidden files ([pane]).
 	Sort       Sort
 	ShowHidden bool
+	// Tree says a new tab shows its directory as a tree ([pane] view).
+	Tree bool
 	// LogRows is how many records the log area shows; 0 starts with it
 	// hidden ([log] rows).
 	LogRows int
@@ -146,7 +150,10 @@ type Model struct {
 
 	panes  [2]*pane
 	active int
-	line   statusline.Line
+	// views is the last view of the engine given out: the panes' first,
+	// then each directory opened in a tree.
+	views engine.View
+	line  statusline.Line
 	// due is when the status line is next drawn again by time alone; zero
 	// when no tick is coming.
 	due time.Time
@@ -233,6 +240,7 @@ func New(eng Engine, km keymap.Map, log *slog.Logger, set Settings) *Model {
 		m.now = time.Now
 	}
 	m.panes = [2]*pane{newPane(leftView), newPane(rightView)}
+	m.views = rightView
 	m.left, m.split = set.Layout.Left, set.Layout.Split
 	m.places, m.saver = slices.Clone(set.Places), &placesSaver{}
 	m.popTop = -1
@@ -296,6 +304,7 @@ func (m *Model) watchLog() tea.Cmd {
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmd := m.update(msg)
+	m.dropStalePopup()
 	m.askNext()
 	return m, tea.Batch(cmd, m.syncPreview())
 }
@@ -363,12 +372,25 @@ func (m *Model) event(ev engine.Event) {
 	}
 	for _, pn := range m.panes {
 		p := pn.tab()
+		for _, d := range p.opened {
+			if d.view != ev.View {
+				continue
+			}
+			ok, failed := p.applyOpen(d, ev, m.now())
+			if ok && failed == nil {
+				m.sayLeft(d)
+			}
+			if failed != nil {
+				m.line.Fail(m.now(), name.Display(filepath.Base(d.path))+": "+readError(failed)+"; folded")
+			}
+			return
+		}
 		if p.view != ev.View {
 			continue
 		}
 		ok, failed := p.apply(ev, m.now())
 		if ok && failed == nil {
-			m.sayLeft(p)
+			m.sayLeft(&p.listing)
 		}
 		if !ok || failed == nil {
 			return

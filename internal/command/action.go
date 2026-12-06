@@ -17,8 +17,8 @@ type Vars struct {
 	// Paths are the files acted on: the marked ones, or the one under
 	// the cursor.
 	Paths []string
-	// Dir is the directory of the active pane, and Other the directory
-	// of the other pane.
+	// Dir is the directory the command runs in: that of the files acted
+	// on, or the active pane's. Other is the directory of the other pane.
 	Dir, Other string
 	// Line is the line to open the file at, counted from 1; 0 is 1.
 	Line int
@@ -28,8 +28,8 @@ var placeholder = regexp.MustCompile(`\{(path|name|dir|other|line)\}`)
 
 // Expand is argv with its placeholders replaced: {paths}, an argument on
 // its own, by the paths, one argument each; {path} and {name}, the path and
-// the name of the one file acted on; {dir} and {other}, the directories of
-// the panes; {line}, the line to open the file at. What a path holds is not read again, so a file named {dir}
+// the name of the one file acted on; {dir}, the directory the command runs
+// in, and {other}, the other pane's; {line}, the line to open the file at. What a path holds is not read again, so a file named {dir}
 // stays as it is. It fails for {path} or {name} with more than one file,
 // and when the arguments are longer than a run is given: run in parts, the
 // command would do something else.

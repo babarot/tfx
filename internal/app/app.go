@@ -179,6 +179,7 @@ func screenSettings(cfg config.File, dir, home string, getenv func(string) strin
 		Actions:      tuiActions(cfg.Actions),
 		Sort:         tui.Sort{By: cfg.Pane.Sort, Reverse: cfg.Pane.SortReverse, DirsFirst: cfg.Pane.DirsFirst},
 		ShowHidden:   cfg.Pane.ShowHidden,
+		Tree:         cfg.Pane.View == "tree",
 		LogRows:      cfg.Log.Rows,
 		Editor:       editor(cfg.Programs.Editor, getenv),
 		Open:         opener(cfg.Programs.Open, runtime.GOOS),

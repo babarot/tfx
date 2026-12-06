@@ -168,7 +168,7 @@ var logLevels = []string{"debug", "info", "warn", "error"}
 
 var tables = []table{
 	{"preview", "The preview of the file under the cursor."},
-	{"pane", "How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default."},
+	{"pane", "How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from, toggle_tree switches between the list and the tree. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default."},
 	{"tabs", "The tabs of each pane, above it: up to nine, each a directory of its own with its own cursor and marks."},
 	{"trash", "Sending files to the trash. tfx runs a command for it, since the trash works differently on each system and for each person: gomi, trash-cli's trash-put, macOS's trash."},
 	{"programs", "The programs that open files: the editor (edit) and the default app (open_app). Each is run without a shell. {paths} becomes the paths, one argument each, and {path} the path of the one file acted on; with neither, the paths go at the end. {line} becomes the line to open the file at, which is 1 from a pane, and a program without it is given no line."},
@@ -188,6 +188,8 @@ var settings = []setting{
 		Doc: `Turn the order around.`},
 	{Key: "pane.dirs_first", Kind: boolKind{}, Value: func(f File) any { return f.Pane.DirsFirst },
 		Doc: `List the directories before the files, each in the order; with false they are among the files.`},
+	{Key: "pane.view", Kind: enumKind{Views}, Value: func(f File) any { return f.Pane.View },
+		Doc: `How a tab shows its directory: "list" its entries, "tree" its entries with the directories opened in place under them, each level in the tab's order. In the tree, unfold opens the directory under the cursor in place and fold folds it, while open makes it the tab's directory.`},
 	{Key: "tabs.show_numbers", Kind: boolKind{}, Value: func(f File) any { return f.Tabs.ShowNumbers },
 		Doc: `Put each tab's number before its name: the keys of tab_1 to tab_9 (1 to 9) show the tab of that number.`},
 	{Key: "tabs.new_dir", Kind: enumKind{[]string{"current", "home", "start"}}, Value: func(f File) any { return f.Tabs.NewDir },
@@ -257,7 +259,7 @@ const manualHead = `# Every setting of tfx at its default, commented out. Copy w
 var Placeholders = []struct{ Name, Doc string }{
 	{"{path}", "the path of the file under the cursor"},
 	{"{name}", "its name"},
-	{"{dir}", "the directory of the active pane"},
+	{"{dir}", "the directory the files acted on are in, where the command runs; in a tree, where they may be in a directory open under the pane's, the pane's directory when they are in several"},
 	{"{other}", "the directory of the other pane"},
 	{Paths, "the paths of the marked files, or of the file under the cursor, one argument each"},
 	{Line, "the line to open the file at, which is 1 from a pane"},
@@ -298,7 +300,7 @@ func checkActions(as []Action) Problems {
 	return ps
 }
 
-const actionsDoc = `Commands of your own, run on the files of the active pane, in its directory, without a shell, so that a name with spaces stays one argument. Each [[actions]] has a name, which the command palette (ctrl+p) runs it by; key, a key that runs it from a pane, which may not be one a pane already reads (free it under [keys] first); run, the program and its arguments; interactive = true to give it the terminal until it ends, as an editor needs; and confirm = true to be asked first. With files marked, an action runs on them, and one that takes {path} or {name}, a single file, is refused. Braces that are not one of these, as awk's {print}, are left as they are.`
+const actionsDoc = `Commands of your own, run on the files of the active pane, in the directory they are in, without a shell, so that a name with spaces stays one argument. Each [[actions]] has a name, which the command palette (ctrl+p) runs it by; key, a key that runs it from a pane, which may not be one a pane already reads (free it under [keys] first); run, the program and its arguments; interactive = true to give it the terminal until it ends, as an editor needs; and confirm = true to be asked first. With files marked, an action runs on them, and one that takes {path} or {name}, a single file, is refused. In a tree, files marked in several directories run in the pane's directory, and an action that takes {name} is refused. Braces that are not one of these, as awk's {print}, are left as they are.`
 
 const actionsExample = `[[actions]]
 key = "z"

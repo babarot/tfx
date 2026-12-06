@@ -81,13 +81,20 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		m.active = 1 - m.active
 	case "open":
 		return m.enter(p)
+	case "unfold":
+		return m.unfold(p)
 	case "parent":
 		m.parent(p)
+	case "fold":
+		m.fold(p)
+	case "toggle_tree":
+		m.toggleTree(p)
 	case "mark":
 		if r, ok := p.current(); ok && !r.gone {
-			p.marks[r.Name] = !p.marks[r.Name]
-			if !p.marks[r.Name] {
-				delete(p.marks, r.Name)
+			if path := r.path(); p.marks[path] {
+				delete(p.marks, path)
+			} else {
+				p.marks[path] = true
 			}
 			p.moveTo(p.cursor + 1)
 		}
@@ -142,7 +149,8 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 
 // enter opens the directory under the cursor, or the one a symbolic link
 // under it points to: the engine says so when it is not one, and the pane
-// goes back.
+// goes back. In a tree, the directory becomes the tab's, wherever it is
+// open in it.
 func (m *Model) enter(p *tab) tea.Cmd {
 	if p.cursor == -1 && p.hasParent() {
 		m.parent(p)
@@ -154,15 +162,15 @@ func (m *Model) enter(p *tab) tea.Cmd {
 	}
 	switch r.Kind {
 	case model.KindDir, model.KindSymlink:
-		m.log.Debug("enter", logging.KeyDir, filepath.Join(p.path, r.Name))
-		p.open(m.eng, filepath.Join(p.path, r.Name), "", p.path)
+		m.log.Debug("enter", logging.KeyDir, r.path())
+		p.open(m.eng, r.path(), "", p.path)
 	case model.KindFile:
 		if model.IsZip(r.Name) && !inArchive(p.path) {
-			m.log.Debug("enter", logging.KeyDir, filepath.Join(p.path, r.Name)+model.ArchiveMark)
-			p.open(m.eng, filepath.Join(p.path, r.Name)+model.ArchiveMark, "", p.path)
+			m.log.Debug("enter", logging.KeyDir, r.path()+model.ArchiveMark)
+			p.open(m.eng, r.path()+model.ArchiveMark, "", p.path)
 			return nil
 		}
-		return m.openViewer(filepath.Join(p.path, r.Name), r.Size, r.pending)
+		return m.openViewer(r.path(), r.Size, r.pending)
 	default:
 		m.line.Refuse(m.now(), r.disp+" is a device, a socket or a pipe: it cannot be shown")
 	}

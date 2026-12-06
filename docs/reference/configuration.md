@@ -18,7 +18,7 @@ Where the preview is shown: "other" in place of the other pane, "split" below bo
 
 ## [pane]
 
-How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default.
+How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from, toggle_tree switches between the list and the tree. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default.
 
 ### pane.show_hidden
 
@@ -43,6 +43,12 @@ Turn the order around.
 `true` or `false` · Default: `true`
 
 List the directories before the files, each in the order; with false they are among the files.
+
+### pane.view
+
+one of `list`, `tree` · Default: `"list"`
+
+How a tab shows its directory: "list" its entries, "tree" its entries with the directories opened in place under them, each level in the tab's order. In the tree, unfold opens the directory under the cursor in place and fold folds it, while open makes it the tab's directory.
 
 ## [tabs]
 
@@ -130,13 +136,13 @@ How many records the log area shows, or 0 to start with it hidden, which toggle_
 
 ## [[actions]]
 
-Commands of your own, run on the files of the active pane, in its directory, without a shell, so that a name with spaces stays one argument. Each [[actions]] has a name, which the command palette (ctrl+p) runs it by; key, a key that runs it from a pane, which may not be one a pane already reads (free it under [keys] first); run, the program and its arguments; interactive = true to give it the terminal until it ends, as an editor needs; and confirm = true to be asked first. With files marked, an action runs on them, and one that takes {path} or {name}, a single file, is refused. Braces that are not one of these, as awk's {print}, are left as they are.
+Commands of your own, run on the files of the active pane, in the directory they are in, without a shell, so that a name with spaces stays one argument. Each [[actions]] has a name, which the command palette (ctrl+p) runs it by; key, a key that runs it from a pane, which may not be one a pane already reads (free it under [keys] first); run, the program and its arguments; interactive = true to give it the terminal until it ends, as an editor needs; and confirm = true to be asked first. With files marked, an action runs on them, and one that takes {path} or {name}, a single file, is refused. In a tree, files marked in several directories run in the pane's directory, and an action that takes {name} is refused. Braces that are not one of these, as awk's {print}, are left as they are.
 
 | Placeholder | Becomes |
 |---|---|
 | `{path}` | the path of the file under the cursor |
 | `{name}` | its name |
-| `{dir}` | the directory of the active pane |
+| `{dir}` | the directory the files acted on are in, where the command runs; in a tree, where they may be in a directory open under the pane's, the pane's directory when they are in several |
 | `{other}` | the directory of the other pane |
 | `{paths}` | the paths of the marked files, or of the file under the cursor, one argument each |
 | `{line}` | the line to open the file at, which is 1 from a pane |
@@ -182,8 +188,10 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 
 | Action | Keys | Does |
 |---|---|---|
-| `open` | `enter`, `l` | open |
-| `parent` | `backspace`, `h` | parent |
+| `open` | `enter` | open |
+| `unfold` | `l`, `right` | unfold |
+| `parent` | `backspace` | parent |
+| `fold` | `h`, `left` | fold |
 | `switch_pane` | `tab` | pane |
 | `mark` | `space` | mark |
 | `copy` | `c` | copy |
@@ -201,6 +209,7 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 | `search_next` | `n` | next match |
 | `toggle_hidden` | `.` | hidden files |
 | `sort` | `s` | sort |
+| `toggle_tree` | `T` | tree |
 | `new_tab` | `t` | new tab |
 | `close_tab` | `x` | close tab |
 | `next_tab` | `]` | next tab |

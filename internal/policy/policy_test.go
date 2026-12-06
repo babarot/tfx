@@ -92,3 +92,29 @@ func TestInside(t *testing.T) {
 		}
 	}
 }
+
+// Copying or moving a directory and something in it, or two files of the
+// same name from different directories, is refused before it starts.
+func TestSources(t *testing.T) {
+	for _, c := range []struct {
+		paths []string
+		ok    bool
+	}{
+		{[]string{"/a/x", "/a/y"}, true},
+		{[]string{"/a/x", "/a/b/y"}, true},
+		{[]string{"/a/b", "/a/bc"}, true},
+		{[]string{"/a/b", "/a/b/c"}, false},
+		{[]string{"/a/b/c/d", "/a/b"}, false},
+		{[]string{"/a/x", "/a/b/x"}, false},
+		// The same but for case, or for Unicode form (NFD and NFC).
+		{[]string{"/a/a.txt", "/a/b/A.txt"}, false},
+		{[]string{"/a/\u304b\u3099.txt", "/a/b/\u304c.txt"}, false},
+		{[]string{"/a/a.txt", "/a/b.txt"}, true},
+		{[]string{"/a/x"}, true},
+		{nil, true},
+	} {
+		if err := Sources(c.paths); (err == nil) != c.ok {
+			t.Errorf("Sources(%q) = %v", c.paths, err)
+		}
+	}
+}

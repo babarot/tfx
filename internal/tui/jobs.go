@@ -30,7 +30,8 @@ import (
 // asks, however it ends; retry does again what failed.
 
 // targets are the paths and shown names an operation in p acts on: the
-// marked files, or the one under the cursor.
+// marked files, or the one under the cursor, in whatever directory of the
+// tree they are.
 func (m *Model) targets(p *tab) (paths, shown []string) {
 	if !p.loaded || p.err != nil || m.stillReading(p) {
 		return nil, nil
@@ -48,7 +49,7 @@ func (m *Model) targets(p *tab) (paths, shown []string) {
 		rows = []row{r}
 	}
 	for _, r := range rows {
-		paths = append(paths, filepath.Join(p.path, r.Name))
+		paths = append(paths, r.path())
 		shown = append(shown, r.disp)
 	}
 	return paths, shown
@@ -62,7 +63,9 @@ func items(shown []string) string {
 	return fmt.Sprintf("%d items", len(shown))
 }
 
-// transfer copies or moves the targets of p to the other pane's directory.
+// transfer copies or moves the targets of p to the other pane's directory:
+// the directory of its tab, even where it shows a tree, so that where the
+// files go does not hang on where its cursor is.
 func (m *Model) transfer(p *tab, kind engine.JobKind) {
 	other := m.panes[1-m.active].tab()
 	if !other.loaded || other.err != nil {
@@ -79,6 +82,10 @@ func (m *Model) transfer(p *tab, kind engine.JobKind) {
 	}
 	paths, shown := m.targets(p)
 	if len(paths) == 0 {
+		return
+	}
+	if err := policy.Sources(paths); err != nil {
+		m.line.Refuse(m.now(), kind.String()+": "+err.Error())
 		return
 	}
 	m.start(p, engine.JobSpec{Kind: kind, Sources: paths, Dest: other.path})
@@ -116,7 +123,7 @@ func (m *Model) delete(p *tab) {
 	for _, s := range shown {
 		body = append(body, "  "+s)
 	}
-	m.openPopup(&confirmPopup{title: "delete " + items(shown), body: body, yes: "delete", run: func() tea.Cmd {
+	m.openPopup(&confirmPopup{title: "delete " + items(shown), body: body, yes: "delete", hold: holdDirs(p, paths), run: func() tea.Cmd {
 		m.start(p, engine.JobSpec{Kind: engine.JobDelete, Sources: paths, Dest: p.path})
 		m.line.Say(m.now(), "deleting "+items(shown))
 		return nil
@@ -152,7 +159,9 @@ func (m *Model) retry(p *tab) {
 		}
 		return
 	}
-	m.eng.Reload(p.view)
+	for _, d := range p.listings() {
+		m.eng.Reload(d.view)
+	}
 }
 
 // running is how many jobs have not ended.
@@ -358,6 +367,9 @@ type confirmPopup struct {
 	run func() tea.Cmd
 	// quit marks the question asked before quitting.
 	quit bool
+	// hold holds the directories of the files it acts on; none for a
+	// question about no file.
+	hold dirHold
 }
 
 func (c *confirmPopup) spec(m *Model) popupSpec {
@@ -366,6 +378,8 @@ func (c *confirmPopup) spec(m *Model) popupSpec {
 		run: func() tea.Cmd { m.closePopup(); return c.run() },
 	}}}
 }
+
+func (c *confirmPopup) held() dirHold { return c.hold }
 
 // conflictPopup asks what to do with a file in the way of a job. esc puts
 // the question aside; the list of jobs opens it again.
@@ -593,17 +607,22 @@ func jobNote(j engine.Job) string {
 	return "running"
 }
 
-// mkdirPopup makes a directory in its pane's directory.
+// mkdirPopup makes a directory in dir: that of the row under its pane's
+// cursor.
 type mkdirPopup struct {
 	pane   *tab
+	dir    string
+	hold   dirHold
 	text   *input
 	note   string
 	failed bool
 }
 
+func (k *mkdirPopup) held() dirHold { return k.hold }
+
 func (k *mkdirPopup) spec(m *Model) popupSpec {
 	return popupSpec{
-		title: "make a directory in " + m.shownPath(k.pane.path), wide: true, text: k.text,
+		title: "make a directory in " + m.shownPath(k.dir), wide: true, text: k.text,
 		note: k.note, failed: k.failed,
 		accept: func() tea.Cmd {
 			n := k.text.String()
@@ -612,8 +631,8 @@ func (k *mkdirPopup) spec(m *Model) popupSpec {
 				return nil
 			}
 			m.closePopup()
-			id := m.eng.Start(engine.JobSpec{Kind: engine.JobMkdir, Dest: filepath.Join(k.pane.path, n)})
-			m.jobs[id] = engine.Job{ID: id, Spec: engine.JobSpec{Kind: engine.JobMkdir, Dest: filepath.Join(k.pane.path, n)}}
+			id := m.eng.Start(engine.JobSpec{Kind: engine.JobMkdir, Dest: filepath.Join(k.dir, n)})
+			m.jobs[id] = engine.Job{ID: id, Spec: engine.JobSpec{Kind: engine.JobMkdir, Dest: filepath.Join(k.dir, n)}}
 			m.jobOrder = append(m.jobOrder, id)
 			return nil
 		},
@@ -625,7 +644,13 @@ func (m *Model) mkdir(p *tab) {
 	if !p.loaded || p.err != nil {
 		return
 	}
-	m.openPopup(&mkdirPopup{pane: p, text: newInput("")})
+	// In the directory of the row under the cursor; on the parent row,
+	// or a loading row, in the tab's.
+	dir := p.path
+	if r, ok := p.current(); ok {
+		dir = r.dir
+	}
+	m.openPopup(&mkdirPopup{pane: p, dir: dir, hold: holdDirs(p, nil, dir), text: newInput("")})
 }
 
 // leftByBB reports whether n is a name tfx gives a file it writes for a
@@ -635,15 +660,15 @@ func leftByBB(n string) bool {
 	return strings.HasPrefix(n, engine.TempPrefix) || strings.HasPrefix(n, engine.OldPrefix)
 }
 
-// sayLeft tells, once for each directory, of the files a tfx left in p's:
+// sayLeft tells, once for each directory, of the files a tfx left in d:
 // the user decides whether to delete them. On a volume where a name is
 // taken with an empty file before it is given, an empty file or directory
 // under a real name may be left too.
-func (m *Model) sayLeft(p *tab) {
-	if m.leftSaid[p.path] || !slices.ContainsFunc(p.list, func(r row) bool { return r.left }) {
+func (m *Model) sayLeft(d *listing) {
+	if m.leftSaid[d.path] || !slices.ContainsFunc(d.list, func(r row) bool { return r.left }) {
 		return
 	}
-	m.leftSaid[p.path] = true
+	m.leftSaid[d.path] = true
 	m.line.Say(m.now(), "files left by a stopped tfx are marked: delete them if not needed (on some volumes it may also leave an empty file or directory under a real name)")
 }
 

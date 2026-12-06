@@ -199,10 +199,20 @@ func (m *Model) drawPane(p *tab, active bool, w, h int) []string {
 
 	// The bottom edge: the cursor's row, and the marks with their size.
 	rows := p.rows()
-	// On the parent row, which is no entry, only how many there are.
-	at := fmt.Sprintf("%d/%d", min(p.cursor+1, len(rows)), len(rows))
-	if p.cursor < 0 {
-		at = fmt.Sprintf("%d", len(rows))
+	// The entries shown, loading rows left out; on the parent row, or a
+	// loading row, which are no entries, only how many there are.
+	entries, pos := 0, 0
+	for i, r := range rows {
+		if !r.loading {
+			entries++
+			if i <= p.cursor {
+				pos++
+			}
+		}
+	}
+	at := fmt.Sprintf("%d/%d", min(pos, entries), entries)
+	if p.cursor < 0 || p.cursor < len(rows) && rows[p.cursor].loading {
+		at = fmt.Sprintf("%d", entries)
 	}
 	count := " " + at + " "
 	if marked := p.marked(); len(marked) > 0 {
@@ -212,7 +222,7 @@ func (m *Model) drawPane(p *tab, active bool, w, h int) []string {
 		}
 		count = fmt.Sprintf(" %s · %d marked %s ", at, len(marked), human(size))
 	}
-	if len(rows) == 0 || ansi.StringWidth(count) > inner {
+	if entries == 0 || ansi.StringWidth(count) > inner {
 		count = ""
 	}
 	// At the left, how the tab lists where that is not the default; left
@@ -247,8 +257,8 @@ func (m *Model) drawPane(p *tab, active bool, w, h int) []string {
 			l.add(m.st.base, " ")
 		} else {
 			r := i - 2
-			l.addLine(m.drawRow(p, active, p.top+r, cols, body))
-			l.addLine(m.scrollCell(r, listRoom, p.top, p.lines()))
+			l.addLine(m.drawRowIn(p, rows, active, p.top+r, cols, body))
+			l.addLine(m.scrollCell(r, listRoom, p.top, len(rows)-p.low()))
 		}
 		l.add(border, "│")
 		lines[i] = l.fill(m.st.base, w)
@@ -299,8 +309,12 @@ func (c columns) head(w int) string {
 
 // drawRow draws line at of p's list, w cells wide.
 func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
+	return m.drawRowIn(p, p.rows(), active, at, c, w)
+}
+
+// drawRowIn is drawRow with p's rows, made once for every line drawn.
+func (m *Model) drawRowIn(p *tab, rows []row, active bool, at int, c columns, w int) line {
 	var l line
-	rows := p.rows()
 	i := p.at(at)
 	if i == -1 {
 		return m.drawParent(p, active, c, w)
@@ -322,7 +336,7 @@ func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
 	}
 	r := rows[i]
 	isCur := i == p.cursor
-	marked := p.marks[r.Name]
+	marked := !r.gone && p.isMarked(r)
 	bg := m.st.base
 	switch {
 	case marked && isCur && active:
@@ -331,7 +345,7 @@ func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
 		bg = m.st.pick
 	case isCur && active:
 		bg = m.st.cursor
-	case !r.gone && p.isFresh(r.Name, m.now()):
+	case !r.gone && !r.loading && p.isFreshRow(r, m.now()):
 		bg = m.st.fresh
 	}
 	on := func(s lipgloss.Style) lipgloss.Style { return s.Background(bg.GetBackground()) }
@@ -351,6 +365,30 @@ func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
 	}
 	l.add(bg, " ")
 
+	// In a tree, the name comes after its level's indent and the mark of
+	// a directory, open or folded; the name's column is what is left.
+	nameW := c.name
+	if p.tree {
+		lead, glyphed := treeCells(r, c)
+		l.add(bg, strings.Repeat(" ", lead))
+		nameW -= lead
+		if glyphed {
+			glyph := strings.Repeat(" ", treeGlyph)
+			switch {
+			case p.openAt(r) != nil:
+				glyph = "▾ "
+			case !r.gone && r.Kind == model.KindDir:
+				glyph = "▸ "
+			}
+			l.add(on(m.st.arrow), glyph)
+			nameW -= treeGlyph
+		}
+	}
+	if r.loading {
+		l.add(on(m.st.label), fit("reading…", nameW))
+		l.pad(bg, w)
+		return l
+	}
 	shown := r.disp
 	if r.Kind == model.KindDir {
 		shown += "/"
@@ -360,10 +398,10 @@ func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
 		if r.left {
 			tag = " (left by tfx)"
 		}
-		n := ansi.Truncate(shown, max(c.name-len(tag), 1), "…")
+		n := ansi.Truncate(shown, max(nameW-len(tag), 1), "…")
 		l.add(on(m.st.dim), n)
 		l.add(on(m.st.failure), tag)
-		l.add(bg, strings.Repeat(" ", max(c.name-ansi.StringWidth(n)-len(tag), 0)))
+		l.add(bg, strings.Repeat(" ", max(nameW-ansi.StringWidth(n)-len(tag), 0)))
 	} else {
 		ns := on(m.kindStyle(r.Entry))
 		if active && m.matches(r) {
@@ -373,7 +411,7 @@ func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
 			ns = ns.Bold(true)
 		}
 		// The name alone in its style, so that an underline stops at it.
-		n := fit(shown, c.name)
+		n := fit(shown, nameW)
 		text := strings.TrimRight(n, " ")
 		l.add(ns, text)
 		l.add(bg, n[len(text):])
@@ -402,6 +440,16 @@ func (m *Model) drawRow(p *tab, active bool, at int, c columns, w int) line {
 	}
 	l.pad(bg, w)
 	return l
+}
+
+// treeCells are, for row r of a tree in columns c, how many cells its
+// indent takes after the lead of every row, and whether the mark of a
+// directory follows it, treeGlyph cells wide: on a narrow pane the indent
+// is cut, and the mark left out, so that a name keeps a cell. The drawing
+// and the mouse both take them from here.
+func treeCells(r row, c columns) (lead int, glyph bool) {
+	lead = min(treeLead(r), max(c.name-1, 0))
+	return lead, !r.loading && c.name-lead > treeGlyph
 }
 
 // readError is why a directory could not be read, in a few words.

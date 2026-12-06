@@ -51,6 +51,30 @@ func takesFiles(argv []string) bool {
 	})
 }
 
+// takesName reports whether argv has the placeholder of the name of the
+// file acted on.
+func takesName(argv []string) bool {
+	return slices.ContainsFunc(argv, func(a string) bool { return strings.Contains(a, "{name}") })
+}
+
+// runDir is the directory a command run on paths of p runs in, and what
+// {dir} becomes: the directory the paths are all in, which in a tree may
+// be one open under the tab's, so that a name given to the command is of
+// the file acted on; the tab's when they are in several, or there are
+// none. one says they are all in one directory.
+func runDir(p *tab, paths []string) (dir string, one bool) {
+	if len(paths) == 0 {
+		return p.path, true
+	}
+	dir = filepath.Dir(paths[0])
+	for _, q := range paths[1:] {
+		if filepath.Dir(q) != dir {
+			return p.path, false
+		}
+	}
+	return dir, true
+}
+
 // takesOther reports whether argv has the placeholder of the other pane's
 // directory.
 func takesOther(argv []string) bool {
@@ -78,7 +102,12 @@ func (m *Model) runAction(a Action) tea.Cmd {
 			return nil
 		}
 	}
-	args, err := command.Expand(a.Run, command.Vars{Paths: paths, Dir: p.path, Other: other.path})
+	dir, one := runDir(p, paths)
+	if !one && takesName(a.Run) {
+		m.line.Refuse(m.now(), a.Name+": {name} takes files of one directory, and the files marked are in several")
+		return nil
+	}
+	args, err := command.Expand(a.Run, command.Vars{Paths: paths, Dir: dir, Other: other.path})
 	if err != nil {
 		m.line.Refuse(m.now(), a.Name+": "+err.Error())
 		return nil
@@ -87,7 +116,7 @@ func (m *Model) runAction(a Action) tea.Cmd {
 		if len(paths) > 0 {
 			clear(p.marks)
 		}
-		return m.execute(a.Name, p.path, args, a.Interactive)
+		return m.execute(a.Name, dir, args, a.Interactive)
 	}
 	if !a.Confirm {
 		return run()
@@ -97,7 +126,7 @@ func (m *Model) runAction(a Action) tea.Cmd {
 		body[0] = "Run " + a.Name + " on " + items(shown) + "?"
 	}
 	body = append(body, "  "+quoted(args))
-	m.openPopup(&confirmPopup{title: a.Name, body: body, yes: "run", run: run})
+	m.openPopup(&confirmPopup{title: a.Name, body: body, yes: "run", run: run, hold: holdDirs(p, paths, dir)})
 	return nil
 }
 
@@ -157,7 +186,9 @@ func (m *Model) ran(msg ranMsg) {
 	for _, pn := range m.panes {
 		p := pn.tab()
 		if p.loaded {
-			m.eng.Reload(p.view)
+			for _, d := range p.listings() {
+				m.eng.Reload(d.view)
+			}
 		}
 	}
 }
@@ -211,19 +242,24 @@ func (m *Model) edit(p *tab) tea.Cmd {
 		return nil
 	}
 	// From a pane there is no line looked at: the file opens at its top.
-	args, err := command.Expand(m.set.Editor, m.programVars(p, paths))
+	dir, one := runDir(p, paths)
+	if !one && takesName(m.set.Editor) {
+		m.line.Refuse(m.now(), "edit: {name} takes files of one directory, and the files marked are in several")
+		return nil
+	}
+	args, err := command.Expand(m.set.Editor, m.programVars(dir, paths))
 	if err != nil {
 		m.line.Refuse(m.now(), "edit: "+err.Error())
 		return nil
 	}
 	clear(p.marks)
-	return m.execute("edit", p.path, args, true)
+	return m.execute("edit", dir, args, true)
 }
 
 // programVars are what the placeholders of the editor and the opener
-// become for paths of p, from a pane: line 1.
-func (m *Model) programVars(p *tab, paths []string) command.Vars {
-	return command.Vars{Paths: paths, Dir: p.path, Other: m.panes[1-m.active].tab().path, Line: 1}
+// become for paths in dir, from a pane: line 1.
+func (m *Model) programVars(dir string, paths []string) command.Vars {
+	return command.Vars{Paths: paths, Dir: dir, Other: m.panes[1-m.active].tab().path, Line: 1}
 }
 
 // openApp opens each target of p with the system's default app.
@@ -240,7 +276,7 @@ func (m *Model) openApp(p *tab) tea.Cmd {
 	// system takes them.
 	args := make([][]string, len(paths))
 	for i, path := range paths {
-		a, err := command.Expand(m.set.Open, m.programVars(p, []string{path}))
+		a, err := command.Expand(m.set.Open, m.programVars(filepath.Dir(path), []string{path}))
 		if err != nil {
 			m.line.Refuse(m.now(), "open with the default app: "+err.Error())
 			return nil
@@ -251,14 +287,14 @@ func (m *Model) openApp(p *tab) tea.Cmd {
 		clear(p.marks)
 		cmds := make([]tea.Cmd, len(paths))
 		for i := range paths {
-			cmds[i] = m.execute("open "+shown[i], p.path, args[i], false)
+			cmds[i] = m.execute("open "+shown[i], filepath.Dir(paths[i]), args[i], false)
 		}
 		return tea.Batch(cmds...)
 	}
 	if len(paths) <= openAtOnce {
 		return run()
 	}
-	m.openPopup(&confirmPopup{title: "open " + items(shown), yes: "open", run: run,
+	m.openPopup(&confirmPopup{title: "open " + items(shown), yes: "open", run: run, hold: holdDirs(p, paths),
 		body: []string{fmt.Sprintf("Open %s with the default app, each in its own?", items(shown))}})
 	return nil
 }
@@ -308,7 +344,7 @@ func inArchive(path string) bool {
 }
 
 // extract extracts the zip under the cursor of p into a new directory
-// beside it, named as the zip without .zip.
+// beside it, in the directory of its row, named as the zip without .zip.
 func (m *Model) extract(p *tab) {
 	r, ok := p.current()
 	switch {
@@ -326,6 +362,6 @@ func (m *Model) extract(p *tab) {
 	if strings.Trim(as, ".") == "" {
 		as = r.Name + "-extracted"
 	}
-	m.start(p, engine.JobSpec{Kind: engine.JobExtract, Sources: []string{filepath.Join(p.path, r.Name) + model.ArchiveMark}, Dest: p.path, As: as})
+	m.start(p, engine.JobSpec{Kind: engine.JobExtract, Sources: []string{r.path() + model.ArchiveMark}, Dest: r.dir, As: as})
 	m.line.Say(m.now(), "extracting "+r.disp+" to "+name.Display(as))
 }

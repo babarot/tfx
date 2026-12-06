@@ -24,6 +24,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -374,8 +375,11 @@ func (e *Engine) Forget(v View) {
 }
 
 // Hold marks dir as being changed by a file operation until the returned
-// function is called. A read of dir that runs while it is held may see it
-// half changed, so the views showing dir read it again when the hold ends.
+// function is called. A read of dir, or of a directory under it, that runs
+// while it is held may see it half changed, so the views showing dir or a
+// directory under it read it again when the hold ends: a directory copied
+// whole changes what is under its destination too, where a tree may show
+// a directory open.
 func (e *Engine) Hold(dir string) (release func()) {
 	dir = filepath.Clean(dir)
 	e.mu.Lock()
@@ -387,7 +391,7 @@ func (e *Engine) Hold(dir string) (release func()) {
 	}
 	h.n++
 	for _, vw := range e.views {
-		if vw.path == dir && vw.running {
+		if under(vw.path, dir) && vw.running {
 			h.readDuring = true
 		}
 	}
@@ -408,10 +412,16 @@ func (e *Engine) release(dir string) {
 		return
 	}
 	for v, vw := range e.views {
-		if vw.path == dir {
+		if under(vw.path, dir) {
 			e.schedule(v, vw, prioPoll)
 		}
 	}
+}
+
+// under reports whether path is dir or a directory under it. Both are
+// clean.
+func under(path, dir string) bool {
+	return path == dir || strings.HasPrefix(path, strings.TrimSuffix(dir, "/")+"/")
 }
 
 // Idle waits until no read is queued or running, or ctx ends. The events
@@ -539,12 +549,15 @@ func (e *Engine) partial(v View, id, gen uint64, path string, vol *model.Volume,
 	e.events.push(Event{View: v, Gen: gen, Listing: model.Listing{Path: path, Volume: *vol, Entries: names, ReadAt: readAt, Partial: true}})
 }
 
-// noteRead marks a read of path that starts while path is held.
+// noteRead marks a read of path that starts while path, or a directory
+// above it, is held.
 func (e *Engine) noteRead(path string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if h := e.holds[path]; h != nil {
-		h.readDuring = true
+	for dir, h := range e.holds {
+		if under(path, dir) {
+			h.readDuring = true
+		}
 	}
 }
 
@@ -688,7 +701,7 @@ func (e *Engine) watch(v View, gen uint64, path string, entries int) {
 // Rename renames the entry from in dir to to, as policy decides, and
 // always exclusively: never onto another file, even one put there while
 // it runs. It logs the rename with its paths, and reads dir again for
-// the views that show it. It runs on the caller's goroutine, which the
+// the views that show it or a directory under it. It runs on the caller's goroutine, which the
 // screen keeps apart from its own.
 func (e *Engine) Rename(dir, from, to string) error {
 	if err := policy.CheckName(to); err != nil {
@@ -706,7 +719,7 @@ func (e *Engine) Rename(dir, from, to string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for v, vw := range e.views {
-		if vw.path == filepath.Clean(dir) {
+		if under(vw.path, filepath.Clean(dir)) {
 			e.schedule(v, vw, prioUser)
 		}
 	}

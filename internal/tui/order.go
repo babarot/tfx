@@ -113,37 +113,42 @@ func extension(n string) string {
 
 // setUp gives a new tab what the settings say of every tab.
 func (m *Model) setUp(p *tab) {
+	p.eng = m.eng
 	p.run = m.set.Run
 	p.sort = m.set.Sort
 	p.showHidden = m.set.ShowHidden
+	p.tree = m.set.Tree
 }
 
 // rearrange lists p's rows again after its order or its hidden files
-// changed. The cursor stays on its file, or, when that is now hidden, where
-// it was; the marks of rows now hidden go. It returns how many marks went.
+// changed, in every directory it shows. The cursor stays on its file, or,
+// when that is now hidden, where it was; the marks of rows now hidden go,
+// and so do the directories open in the tree whose rows are now hidden.
+// It returns how many marks went.
 func (p *tab) rearrange() int {
-	p.list = arrange(p.all, p.sort, p.showHidden)
-	dropped := p.dropMarks()
+	for _, d := range p.listings() {
+		d.list = arrange(d.all, p.sort, p.showHidden)
+	}
+	before := len(p.marks)
+	p.prune()
+	p.dropMarks()
+	dropped := before - len(p.marks)
 	if !p.loaded {
 		return dropped
 	}
 	if p.gone != nil {
-		p.goneAt = min(p.goneAt, len(p.list))
-		p.cursor = p.goneAt
+		if d := p.listingAt(p.goneDir); d != nil {
+			p.goneAt = min(p.goneAt, len(d.list))
+		}
+		p.placeCursor()
 		return dropped
 	}
 	if p.cursor < 0 {
 		// The parent row is not a row of the list.
 		return dropped
 	}
-	if i := p.index(p.cursorName); i >= 0 {
-		p.cursor = i
-	}
-	p.cursor = max(p.low(), min(p.cursor, len(p.rows())-1))
-	p.cursorName = ""
-	if r, ok := p.current(); ok {
-		p.cursorName = r.Name
-	}
+	p.placeCursor()
+	p.settleCursor()
 	return dropped
 }
 
@@ -177,8 +182,8 @@ func (m *Model) sortBy(p *tab, s Sort) {
 
 // orderLabel is what the bottom edge of a pane says of how p lists its
 // directory where that is not tfx's default: the order, with an arrow up
-// when it is turned around, directories among the files, and the hidden
-// files shown. It is "" when p lists as by default.
+// when it is turned around, directories among the files, the hidden files
+// shown, and the tree. It is "" when p lists as by default.
 func orderLabel(p *tab) string {
 	var parts []string
 	if p.sort.By != DefaultSort.By || p.sort.Reverse != DefaultSort.Reverse {
@@ -193,6 +198,9 @@ func orderLabel(p *tab) string {
 	}
 	if p.showHidden {
 		parts = append(parts, "hidden shown")
+	}
+	if p.tree {
+		parts = append(parts, "tree")
 	}
 	return strings.Join(parts, " · ")
 }

@@ -698,6 +698,37 @@ func TestHoldReadsAgain(t *testing.T) {
 	}
 }
 
+// A hold covers the views of the directories under the one held too, as a
+// tree shows them open: one read during the hold reads again when it ends,
+// and a view beside it, whose name only starts the same, is left alone.
+func TestHoldReadsAgainUnder(t *testing.T) {
+	f := newFakeFS()
+	f.set("/a", "b")
+	f.set("/a/b", "x")
+	f.set("/ab", "y")
+	e, clock := start(t, f)
+	e.Open(1, "/a")
+	e.Open(2, "/a/b")
+	e.Open(3, "/ab")
+	idle(t, e)
+	drain(e)
+
+	release := e.Hold("/a")
+	f.set("/a/b", "x", "half")
+	f.set("/ab", "y", "z")
+	clock.tick(t, pollLocal)
+	idle(t, e)
+	drain(e)
+	f.set("/a/b", "x", "done")
+	f.set("/ab", "y", "zz")
+	release()
+	idle(t, e)
+	evs := drain(e)
+	if len(evs) != 1 || evs[0].View != 2 || !slices.Contains(names(evs[0]), "done") {
+		t.Fatalf("events after the hold = %+v", evs)
+	}
+}
+
 // A slow network volume never makes a local read wait, and runs at most
 // its own number of reads at once.
 func TestNetworkReadsDoNotHoldLocalOnes(t *testing.T) {

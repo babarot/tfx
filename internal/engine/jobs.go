@@ -1175,10 +1175,11 @@ func (j *jobRun) reconcile(src string, err error) {
 	j.note("not known whether a step took effect (%v): %s; %s. Nothing was cleaned up", err, say(src), say(dst))
 }
 
-// reread reads dir again for the views that show it. e.mu is held.
+// reread reads dir again for the views that show it or a directory under
+// it. e.mu is held.
 func (e *Engine) reread(dir string) {
 	for v, vw := range e.views {
-		if vw.path == filepath.Clean(dir) {
+		if under(vw.path, filepath.Clean(dir)) {
 			e.schedule(v, vw, prioUser)
 		}
 	}

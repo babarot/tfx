@@ -115,7 +115,8 @@ func (m *Model) endSearch() {
 func isText(k string) bool { return ansi.StringWidth(k) == 1 && len([]rune(k)) == 1 || k == "space" }
 
 // findNext moves the cursor to the first row from the row from on, going
-// round, whose name has what query finds; it stays when none has.
+// round, whose name has what query finds; it stays when none has. In a
+// tree, the rows are those shown, the directories open among them.
 func (m *Model) findNext(query string, from int) bool {
 	p := m.panes[m.active].tab()
 	rows := p.rows()
@@ -130,7 +131,7 @@ func (m *Model) findNext(query string, from int) bool {
 		if j < 0 {
 			j += len(rows)
 		}
-		if !rows[j].gone && mt.Match(rows[j].disp) {
+		if !rows[j].gone && !rows[j].loading && mt.Match(rows[j].disp) {
 			p.moveTo(j)
 			return true
 		}

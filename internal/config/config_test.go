@@ -58,6 +58,7 @@ show_hidden = true
 sort = "modified"
 sort_reverse = true
 dirs_first = false
+view = "tree"
 
 [programs]
 editor = ["nvim", "+{line}"]
@@ -79,7 +80,7 @@ delete = []
 		cfg.Search.MigemoDict != "~/dict/migemo-dict" || cfg.Theme.Dark != "latte" || cfg.Theme.Light != "latte" || cfg.Log.Level != "info" {
 		t.Errorf("cfg = %+v", cfg)
 	}
-	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true}) || cfg.Log.Rows != 0 ||
+	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true, View: "tree"}) || cfg.Log.Rows != 0 ||
 		!slices.Equal(cfg.Programs.Editor, []string{"nvim", "+{line}"}) || !slices.Equal(cfg.Programs.Open, []string{"open", "-a", "Preview", "{paths}"}) {
 		t.Errorf("pane %+v, programs %+v, log %+v", cfg.Pane, cfg.Programs, cfg.Log)
 	}
@@ -149,6 +150,11 @@ func TestMistakes(t *testing.T) {
 			name: "an order that is not one",
 			src:  "[pane]\nsort = \"date\"\n",
 			want: `config.toml:2:8: pane.sort is one of "name", "modified", "size", "extension", not "date"`,
+		},
+		{
+			name: "a view that is not one",
+			src:  "[pane]\nview = \"tree-ish\"\n",
+			want: `config.toml:2:8: pane.view is one of "list", "tree", not "tree-ish"`,
 		},
 		{
 			name: "hidden files that are not true or false",

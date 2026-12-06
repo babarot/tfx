@@ -262,3 +262,39 @@ func TestAnEndedJobLetsItsContextGo(t *testing.T) {
 		t.Error("the context of an ended job is not cancelled")
 	}
 }
+
+// A job that ends reads again the directories shown under the ones it
+// changed too: a directory copied onto one open in a tree changes what is
+// in it.
+func TestAnEndedJobRereadsWhatIsUnderWhatItChanged(t *testing.T) {
+	src, dst := dirs(t)
+	write(t, filepath.Join(src, "d", "f"), "f")
+	if err := os.Mkdir(filepath.Join(dst, "d"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	never := func(time.Duration) (<-chan time.Time, func()) { return nil, func() {} }
+	e := engine.New(&disk{noWatch: true}, engine.Options{Run: "test", Ticker: never})
+	t.Cleanup(e.Close)
+	const v engine.View = 1
+	e.Open(v, filepath.Join(dst, "d"))
+	timeout := time.After(5 * time.Second)
+	listed := false
+	for {
+		select {
+		case ev := <-e.Events():
+			if ev.Job != nil || ev.View != v || ev.Listing.Partial {
+				continue
+			}
+			if !listed {
+				listed = true
+				e.Start(engine.JobSpec{Kind: engine.JobCopy, Sources: []string{filepath.Join(src, "d")}, Dest: dst})
+				continue
+			}
+			if slices.ContainsFunc(ev.Listing.Entries, func(en model.Entry) bool { return en.Name == "f" }) {
+				return
+			}
+		case <-timeout:
+			t.Fatal("the directory under the destination was not read again")
+		}
+	}
+}

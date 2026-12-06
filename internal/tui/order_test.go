@@ -102,7 +102,7 @@ func TestHidingDropsMarks(t *testing.T) {
 	onto(t, m, "main.go")
 	press(m, ".")
 	p := m.panes[0].tab()
-	if p.marks[".env"] || p.marks[".git"] || !p.marks["main.go"] || !p.marks[".tfx-old-r0-2"] {
+	if hasMark(p, ".env") || hasMark(p, ".git") || !hasMark(p, "main.go") || !hasMark(p, ".tfx-old-r0-2") {
 		t.Errorf("marks after hiding: %v", p.marks)
 	}
 	if !strings.Contains(screen(m), "unmarked 2 files among them") {
@@ -113,7 +113,7 @@ func TestHidingDropsMarks(t *testing.T) {
 	}
 	// A listing that comes keeps them hidden, and unmarked.
 	result(m, f, leftView, hiddenFixture()...)
-	if p.marks[".env"] || len(p.marks) != 2 {
+	if hasMark(p, ".env") || len(p.marks) != 2 {
 		t.Errorf("marks after a listing: %v", p.marks)
 	}
 	// A cursor on a file hidden stays where it was.

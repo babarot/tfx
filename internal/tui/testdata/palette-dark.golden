@@ -7,21 +7,21 @@
 │   src/                       - 26-12-05 09:30  ││   src/                       - 26-12-05 09:30  │
 │   bin                 ╭ commands ────────────────────────────────────────╮    0B 26-12-03 10:30  │
 │   build.sh            │ > re                                             │  812B 26-12-05 08:30  │
-│   photo.heic          │ parent                              backspace h  │  2.3M 26-12-04 08:30  │
+│   photo.heic          │ parent                                backspace  │  2.3M 26-12-04 08:30  │
 │   README.md           │ rename                                        r  │  4.0K 26-12-04 08:30  │
 │   red^[[31m.txt       │ make a directory                              K  │    5B 26-12-04 08:30  │
 │   release.tar.gz      │ retry                                         R  │ 29.6M 26-12-04 08:30  │
-│   がぎ.txt            │ previous tab                                  [  │   12B 26-12-04 08:30  │
+│   がぎ.txt            │ tree                                          T  │   12B 26-12-04 08:30  │
+│                       │ previous tab                                  [  │                       │
 │                       │ preview                                       v  │                       │
 │                       │ extract                                       U  │                       │
-│                       │ editor                                        e  │                       │
-╰───────────────────────│ search                                        /  │────────────────── 1/9 ╯
-╭ log ──────────────────│ next match                                    n  │───────────────────────╮
+╰───────────────────────│ editor                                        e  │────────────────── 1/9 ╯
+╭ log ──────────────────│ search                                        /  │───────────────────────╮
+│                       │ next match                                    n  │                       │
 │                       │ drives                                        L  │                       │
 │                       │                                                  │                       │
 │                       │ enter run · esc clear                            │                       │
-│                       ╰──────────────────────────────────────────────────╯                       │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╰───────────────────────╰──────────────────────────────────────────────────╯───────────────────────╯
                                                                        apfs · trash: unset · ? keys 
 -- styles --
 L1 0-100 fg=#525270 bg=#1e1e2e
@@ -42,8 +42,8 @@ L8 75-78 fg=#96bfff bg=#1e1e2e
 L8 78-100 fg=#525270 bg=#1e1e2e
 L9 0-24 fg=#525270 bg=#1e1e2e
 L9 24-25 fg=#96bfff bg=#1e1e2e
-L9 25-62 fg=#e0e4f0 bg=#3b3b52 bold
-L9 62-74 fg=#b0b8d1 bg=#3b3b52
+L9 25-64 fg=#e0e4f0 bg=#3b3b52 bold
+L9 64-74 fg=#b0b8d1 bg=#3b3b52
 L9 74-78 fg=#96bfff bg=#1e1e2e
 L9 78-100 fg=#525270 bg=#1e1e2e
 L10 0-24 fg=#525270 bg=#1e1e2e
@@ -107,15 +107,20 @@ L19 72-75 fg=#8888a4 bg=#1e1e2e
 L19 75-99 fg=#96bfff bg=#1e1e2e
 L19 99-100 fg=#525270 bg=#1e1e2e
 L20 0-24 fg=#525270 bg=#1e1e2e
-L20 24-99 fg=#96bfff bg=#1e1e2e
+L20 24-26 fg=#96bfff bg=#1e1e2e
+L20 26-72 fg=#e0e4f0 bg=#1e1e2e
+L20 72-75 fg=#8888a4 bg=#1e1e2e
+L20 75-99 fg=#96bfff bg=#1e1e2e
 L20 99-100 fg=#525270 bg=#1e1e2e
 L21 0-24 fg=#525270 bg=#1e1e2e
-L21 24-26 fg=#96bfff bg=#1e1e2e
-L21 26-75 fg=#8888a4 bg=#1e1e2e
-L21 75-99 fg=#96bfff bg=#1e1e2e
+L21 24-99 fg=#96bfff bg=#1e1e2e
 L21 99-100 fg=#525270 bg=#1e1e2e
 L22 0-24 fg=#525270 bg=#1e1e2e
-L22 24-99 fg=#96bfff bg=#1e1e2e
+L22 24-26 fg=#96bfff bg=#1e1e2e
+L22 26-75 fg=#8888a4 bg=#1e1e2e
+L22 75-99 fg=#96bfff bg=#1e1e2e
 L22 99-100 fg=#525270 bg=#1e1e2e
-L23 0-100 fg=#525270 bg=#1e1e2e
+L23 0-24 fg=#525270 bg=#1e1e2e
+L23 24-76 fg=#96bfff bg=#1e1e2e
+L23 76-100 fg=#525270 bg=#1e1e2e
 L24 0-100 fg=#525270 bg=#1e1e2e

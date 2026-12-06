@@ -42,6 +42,7 @@ The keys are those of a pane unless a popup is open. These are the ones used mos
 | Key | Does |
 |---|---|
 | `j` `k`, `enter` `l`, `backspace` `h` | move, open, go to the parent |
+| `T` | show the tab as a tree: there `l` opens a directory in place, `h` folds it, `enter` makes it the tab's |
 | `tab` | switch to the other pane |
 | `space` | mark |
 | `c` / `m` | copy / move the marked files, or the one under the cursor, to the other pane |

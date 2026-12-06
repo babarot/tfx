@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -157,7 +158,11 @@ type renamePopup struct {
 	note    string
 	failed  bool
 	running bool
+	// hold holds the directory of the file.
+	hold dirHold
 }
+
+func (r *renamePopup) held() dirHold { return r.hold }
 
 func (r *renamePopup) spec(m *Model) popupSpec {
 	return popupSpec{
@@ -177,6 +182,12 @@ func (r *renamePopup) spec(m *Model) popupSpec {
 				return nil
 			}
 			r.note, r.failed, r.running = "renaming…", false, true
+			// A directory open in the tree is folded first, with the marks
+			// in it: its rows and its views would stand for paths that are
+			// no more.
+			if path := filepath.Join(r.dir, r.from); r.pane.opened[path] != nil {
+				m.foldAt(r.pane, path)
+			}
 			m.renaming(r, true)
 			eng, dir, from := m.eng, r.dir, r.from
 			return func() tea.Msg {
@@ -242,25 +253,26 @@ func (m *Model) rename(p *tab) {
 		m.line.Refuse(m.now(), "rename takes one file: unmark the files first")
 		return
 	}
-	m.openPopup(&renamePopup{pane: p, dir: p.path, from: r.Name, shown: r.disp, inode: r.Inode, text: newInput(r.disp)})
+	m.openPopup(&renamePopup{pane: p, dir: r.dir, from: r.Name, shown: r.disp, inode: r.Inode, text: newInput(r.disp), hold: holdDirs(p, nil, r.dir)})
 }
 
-// renaming tells the panes that show r's directory that its file is being
-// renamed, or no more, so that a cursor on it goes with it.
+// renaming tells the panes that show r's directory, as their own or open
+// in their tree, that its file is being renamed, or no more, so that a
+// cursor on it goes with it.
 func (m *Model) renaming(r *renamePopup, on bool) {
 	if r.inode == 0 {
 		return
 	}
 	for _, pn := range m.panes {
 		p := pn.tab()
-		if p.path != r.dir {
+		if p.listingAt(r.dir) == nil {
 			continue
 		}
 		if on {
 			p.renaming[r.inode] = true
 			// A cursor not moved yet keeps its row as rows come; on the
 			// file renamed, it is to go with it instead.
-			if p.cursorName == r.from {
+			if p.cursorName == r.from && p.cursorDir == r.dir {
 				p.touched = true
 			}
 		} else {

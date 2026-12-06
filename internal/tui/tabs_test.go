@@ -62,7 +62,7 @@ func TestHiddenMarksAreNoTargets(t *testing.T) {
 	}
 	press(m, "1")
 	result(m, f, leftView, fixture()...)
-	if !m.panes[0].tab().marks["bin"] {
+	if !hasMark(m.panes[0].tab(), "bin") {
 		t.Error("the first tab lost its mark")
 	}
 }
@@ -112,7 +112,7 @@ func TestATabShownAgain(t *testing.T) {
 		if got := cursorName(m, 0); got != want {
 			t.Errorf("moved %v: the cursor went from %s to %s", moved, want, got)
 		}
-		if moved && !p.marks["build.sh"] {
+		if moved && !hasMark(p, "build.sh") {
 			t.Errorf("the marks were lost: %v", p.marks)
 		}
 	}
