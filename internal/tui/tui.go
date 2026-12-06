@@ -121,6 +121,9 @@ type Settings struct {
 	// arguments, as Editor, run for each file; none when there is no
 	// such program.
 	Open []string
+	// QuickLook shows paths in Quick Look and returns when its window is
+	// closed or ctx is stopped; nil where there is no Quick Look.
+	QuickLook func(ctx context.Context, paths []string) error
 	// Finder says fd was found, which the finder runs: without it, the
 	// finder is refused.
 	Finder bool
@@ -159,6 +162,12 @@ type Model struct {
 	lent    bool
 	cmdCtx  context.Context
 	cmdStop context.CancelFunc
+	// ql is the Quick Look window open, nil when none is; qlGen numbers
+	// them.
+	ql    *quickLookState
+	qlGen uint64
+	// qlDone is closed when the last window started has ended.
+	qlDone chan struct{}
 
 	panes  [2]*pane
 	active int
@@ -272,7 +281,11 @@ func New(eng Engine, km keymap.Map, log *slog.Logger, set Settings) *Model {
 
 // Run shows the screen until it quits.
 func Run(ctx context.Context, eng Engine, km keymap.Map, log *slog.Logger, set Settings) error {
-	_, err := tea.NewProgram(New(eng, km, log, set), tea.WithContext(ctx)).Run()
+	m := New(eng, km, log, set)
+	// Whatever ends the screen, a signal included, the Quick Look window
+	// goes with it: it is in a process group of its own.
+	defer m.closeQuickLook(qlStopWait)
+	_, err := tea.NewProgram(m, tea.WithContext(ctx)).Run()
 	return err
 }
 
@@ -371,6 +384,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		return m.narrowed(msg)
 	case ranMsg:
 		m.ran(msg)
+		return m.tick()
+	case quickLookEnded:
+		m.quickLookEnded(msg)
 		return m.tick()
 	case mountsMsg:
 		m.mountsRead(msg)

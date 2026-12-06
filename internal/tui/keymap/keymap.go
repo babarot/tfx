@@ -108,6 +108,8 @@ var Defaults = []Def{
 	{"extract", ScopePane, []string{"U"}, "extract"},
 	{"edit", ScopePane, []string{"e"}, "editor"},
 	{"open_app", ScopePane, []string{"O"}, "default app"},
+	// Opens the targets in a Quick Look window; macOS only.
+	{"quick_look", ScopePane, []string{"p"}, "Quick Look"},
 	{"copy_path", ScopePane, []string{"Y"}, "copy path"},
 	{"retry", ScopePane, []string{"R"}, "retry"},
 	{"search", ScopePane, []string{"/"}, "search"},

@@ -649,6 +649,7 @@ func (m *Model) bye() tea.Cmd {
 	if m.cmdStop != nil {
 		m.cmdStop()
 	}
+	m.stopQuickLook()
 	m.closeTrees()
 	var ids []int
 	for _, slot := range []*imageSlot{&m.preview.slot, m.viewSlot()} {

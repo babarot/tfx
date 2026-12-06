@@ -140,6 +140,8 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		return m.edit(p)
 	case "open_app":
 		return m.openApp(p)
+	case "quick_look":
+		return m.quickLook(p)
 	case "copy_path":
 		return m.copyPath(p)
 	case "extract":

@@ -385,3 +385,15 @@ func TestFdOutput(t *testing.T) {
 		}
 	}
 }
+
+// Quick Look is there on macOS alone.
+func TestQuickLookOnlyOnDarwin(t *testing.T) {
+	if quickLook("darwin") == nil {
+		t.Error("none on darwin")
+	}
+	for _, goos := range []string{"linux", "freebsd", "windows"} {
+		if quickLook(goos) != nil {
+			t.Errorf("one on %s", goos)
+		}
+	}
+}

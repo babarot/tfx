@@ -105,3 +105,14 @@ func (t *Terminal) Run() error {
 func (t *Terminal) SetStdin(r io.Reader)  { t.cmd.Stdin = r }
 func (t *Terminal) SetStdout(w io.Writer) { t.cmd.Stdout = w }
 func (t *Terminal) SetStderr(w io.Writer) { t.cmd.Stderr = w }
+
+// QuickLook shows paths in macOS's Quick Look, with qlmanage, and returns
+// when its window is closed. Stopping ctx stops it with everything it
+// started, as for every program run in the background.
+func QuickLook(ctx context.Context, paths []string) error {
+	args, err := Expand([]string{"qlmanage", "-p", PathsPlaceholder}, Vars{Paths: paths})
+	if err != nil {
+		return err
+	}
+	return Run(ctx, args)
+}

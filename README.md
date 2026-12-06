@@ -21,6 +21,7 @@ tfx is at an early stage. It runs on macOS and Linux.
 - `f` finds everything below a directory with fd, narrowed as you type, and goes to what you choose
 - Zip files opened as read-only directories, and extracted
 - Your own commands in the config file, and your editor and the default app on the files
+- On macOS, `p` shows the file under the cursor, or the files marked, in Quick Look
 - `?` lists the keys, and `ctrl+p` runs any action by its name
 
 ## Install
@@ -56,6 +57,7 @@ The keys are those of a pane unless a popup is open. These are the ones used mos
 | `t` `x` `[` `]` `1`–`9` | new tab, close tab, previous and next tab, tab by number |
 | `L` / `J` | volumes and places / jobs |
 | `e` / `O` / `Y` | editor / default app / copy the path |
+| `p` | show in Quick Look (macOS) |
 | `U` | extract a zip |
 | `q` | quit |
 

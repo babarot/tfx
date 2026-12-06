@@ -334,7 +334,7 @@ const readOnly = "an archive is read only"
 var archiveRefusals = map[keymap.Action]string{
 	"rename": readOnly, "mkdir": readOnly, "trash": readOnly, "delete": readOnly,
 	"move": readOnly + "; c copies out of it",
-	"edit": notOnDisk, "open_app": notOnDisk, "copy_path": notOnDisk,
+	"edit": notOnDisk, "open_app": notOnDisk, "quick_look": notOnDisk, "copy_path": notOnDisk,
 	"extract": "c copies out of an archive",
 	"finder":  "fd does not look inside an archive",
 }

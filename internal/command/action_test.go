@@ -123,3 +123,12 @@ func TestStopGroup(t *testing.T) {
 		t.Errorf("waited %v for the output a background program held", d)
 	}
 }
+
+// Quick Look refuses paths that would not fit one command line, as an
+// action does, before it starts anything.
+func TestQuickLookTooLong(t *testing.T) {
+	err := QuickLook(context.Background(), []string{"/" + strings.Repeat("a", argLimit)})
+	if err == nil || !strings.Contains(err.Error(), "KiB") {
+		t.Errorf("err %v", err)
+	}
+}

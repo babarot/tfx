@@ -191,6 +191,7 @@ func screenSettings(cfg config.File, dir, home string, getenv func(string) strin
 		LineNumbers:  cfg.Viewer.LineNumbers,
 		Editor:       editor(cfg.Programs.Editor, getenv),
 		Open:         opener(cfg.Programs.Open, runtime.GOOS),
+		QuickLook:    quickLook(runtime.GOOS),
 		// WezTerm answers the kitty graphics query but does not draw the
 		// placeholders; a multiplexer may set TERM_PROGRAM to itself.
 		NoPlaceholders: getenv("TERM_PROGRAM") == "WezTerm" || getenv("WEZTERM_PANE") != "",
@@ -351,6 +352,15 @@ func opener(set []string, goos string) []string {
 		return withPaths([]string{"xdg-open"})
 	}
 	return nil
+}
+
+// quickLook is the function that shows files in Quick Look on goos; nil
+// where there is none.
+func quickLook(goos string) func(ctx context.Context, paths []string) error {
+	if goos != "darwin" {
+		return nil
+	}
+	return command.QuickLook
 }
 
 // withPaths is argv with {paths} at the end, unless it already takes the

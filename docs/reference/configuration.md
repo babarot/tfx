@@ -223,6 +223,7 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 | `extract` | `U` | extract |
 | `edit` | `e` | editor |
 | `open_app` | `O` | default app |
+| `quick_look` | `p` | Quick Look |
 | `copy_path` | `Y` | copy path |
 | `retry` | `R` | retry |
 | `search` | `/` | search |
