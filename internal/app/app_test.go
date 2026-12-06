@@ -339,3 +339,49 @@ confirm = true
 		t.Errorf("the orders: config %q, screen %q", config.SortOrders, tui.SortOrders)
 	}
 }
+
+// tfx makes the fd command: the user's options first, then tfx's own,
+// --hidden where the hidden files are shown, and the directory last.
+func TestFdCommand(t *testing.T) {
+	got := fdCommand([]string{"--no-ignore"}, "/a b", true)
+	want := []string{"fd", "--no-ignore", "--color", "never", "--print0", "--type", "f", "--type", "d", "--hidden", ".", "/a b"}
+	if !slices.Equal(got, want) {
+		t.Errorf("hidden shown: %q", got)
+	}
+	if got := fdCommand(nil, "/a", false); slices.Contains(got, "--hidden") || got[len(got)-1] != "/a" {
+		t.Errorf("hidden not shown: %q", got)
+	}
+}
+
+// fd as tfx runs it prints what the engine reads: each path under the
+// directory, ended by a NUL, a directory's with a slash. Skipped where fd
+// is not installed.
+func TestFdOutput(t *testing.T) {
+	if !command.Found(fdProgram) {
+		t.Skip("fd is not installed")
+	}
+	dir := t.TempDir()
+	for _, d := range []string{"sub/deeper", ".hidden"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "a b.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, hidden := range []bool{false, true} {
+		var got []string
+		err := command.Stream(t.Context(), fdCommand(nil, dir, hidden), 0, func(items []string) { got = append(got, items...) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		slices.Sort(got)
+		want := []string{dir + "/sub/", dir + "/sub/a b.txt", dir + "/sub/deeper/"}
+		if hidden {
+			want = append([]string{dir + "/.hidden/"}, want...)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("hidden %v: %q, want %q", hidden, got, want)
+		}
+	}
+}

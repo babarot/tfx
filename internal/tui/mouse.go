@@ -42,6 +42,13 @@ func (m *Model) mouse(msg tea.MouseMsg) tea.Cmd {
 	mo := msg.Mouse()
 	switch msg.(type) {
 	case tea.MouseClickMsg:
+		if m.pop == nil {
+			// A click takes the cursors from the entries the finder chose,
+			// still to be read, as a key does.
+			for _, pn := range m.panes {
+				pn.tab().seek = ""
+			}
+		}
 		switch mo.Button {
 		case tea.MouseLeft:
 			return m.click(mo.X, mo.Y)
@@ -238,12 +245,12 @@ func (m *Model) wheel(x, y, d int) {
 				s.set(s.first + d)
 				// A list that cannot scroll moves its choice a row, as a
 				// pane does; a body to read has no choice to move.
-				if l := sp.list; l != nil && s.first == *l.top*l.per() && len(l.items) > 0 {
+				if l := sp.list; l != nil && s.first == *l.top*l.per() && l.size() > 0 {
 					step := 1
 					if d < 0 {
 						step = -1
 					}
-					*l.sel = l.near(*l.sel+step, step)
+					l.choose(l.near(*l.sel+step, step))
 				}
 			}
 		}
@@ -286,15 +293,15 @@ func (m *Model) popupScroller(sp popupSpec) scroller {
 		l := sp.list
 		per := l.per()
 		shown := rows / per
-		return scroller{first: *l.top * per, room: rows, total: len(l.items) * per, step: per, set: func(first int) {
-			*l.top = max(0, min(first/per, len(l.items)-shown))
+		return scroller{first: *l.top * per, room: rows, total: l.size() * per, step: per, set: func(first int) {
+			*l.top = max(0, min(first/per, l.size()-shown))
 			// The choice stays in what shows, on an item that can be
 			// chosen, looked for from the edge it was kept in by.
 			d := 1
 			if *l.sel > *l.top+shown-1 {
 				d = -1
 			}
-			*l.sel = l.near(max(*l.top, min(*l.sel, *l.top+shown-1)), d)
+			l.choose(l.near(max(*l.top, min(*l.sel, *l.top+shown-1)), d))
 		}}
 	}
 	if sp.bodyTop != nil {
@@ -323,12 +330,12 @@ func (m *Model) popupClick(x, y int) tea.Cmd {
 		return nil
 	}
 	n := *sp.list.top + r/sp.list.per()
-	if n >= len(sp.list.items) || sp.list.items[n].head {
+	if n >= sp.list.size() || sp.list.at(n).head {
 		return nil
 	}
 	if n == *sp.list.sel && sp.accept != nil {
 		return sp.accept()
 	}
-	*sp.list.sel = n
+	sp.list.choose(n)
 	return nil
 }

@@ -120,6 +120,13 @@ func start(dir, cfgPath string, debug bool, stderr io.Writer) int {
 			return command.RunPaths(ctx, trash, paths)
 		}
 	}
+	finder := command.Found(fdProgram)
+	if finder {
+		args := cfg.Finder.Args
+		opt.Find = func(ctx context.Context, dir string, hidden bool, found func([]string)) error {
+			return command.Stream(ctx, fdCommand(args, dir, hidden), 0, found)
+		}
+	}
 	afs := &archiveFS{}
 	afs.zips.Read = func(path string, skipped int) {
 		if skipped > 0 {
@@ -155,7 +162,7 @@ func start(dir, cfgPath string, debug bool, stderr io.Writer) int {
 		}
 		return store.SavePlaces(placesPath, ps)
 	}
-	set.Records, set.Run = recs, run
+	set.Records, set.Run, set.Finder = recs, run, finder
 	err = tui.Run(context.Background(), eng, km, log, set)
 	if err != nil {
 		log.Error("the screen stopped", logging.KeyErr, err.Error())
@@ -188,6 +195,24 @@ func screenSettings(cfg config.File, dir, home string, getenv func(string) strin
 		// placeholders; a multiplexer may set TERM_PROGRAM to itself.
 		NoPlaceholders: getenv("TERM_PROGRAM") == "WezTerm" || getenv("WEZTERM_PANE") != "",
 	}
+}
+
+// fdProgram is the program the finder runs.
+const fdProgram = "fd"
+
+// fdCommand is the fd command that lists everything under dir for the
+// finder: files and directories, the hidden ones among them when hidden is
+// set, each path ended by a NUL and a directory's by a slash too (fd 10
+// and later), with no color. args are the user's, put before tfx's own so
+// that, where fd takes an option twice, tfx's wins; the config file
+// refuses those that would change what fd prints.
+func fdCommand(args []string, dir string, hidden bool) []string {
+	argv := append([]string{fdProgram}, args...)
+	argv = append(argv, "--color", "never", "--print0", "--type", "f", "--type", "d")
+	if hidden {
+		argv = append(argv, "--hidden")
+	}
+	return append(argv, ".", dir)
 }
 
 // setup reads the config file at path, makes the keymap from it, and sets

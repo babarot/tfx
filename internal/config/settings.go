@@ -67,6 +67,10 @@ type (
 	programKind struct{}
 	// rangeKind is a whole number from Min to Max.
 	rangeKind struct{ Min, Max int }
+	// fdArgsKind is arguments added to the fd command tfx makes, as a list
+	// of strings: only the long options of fdFlags, and those of
+	// fdValueOptions with their value after =.
+	fdArgsKind struct{}
 )
 
 func (k enumKind) check(key string, v any) Problems { return oneOf(key, as[string](v), k.Values) }
@@ -147,6 +151,50 @@ func (k rangeKind) check(key string, v any) Problems {
 func (rangeKind) toml(v any) string { return fmt.Sprintf("%d", v) }
 func (k rangeKind) words() string   { return fmt.Sprintf("a number from %d to %d", k.Min, k.Max) }
 
+// fdFlags and fdValueOptions are the options of fd that [finder] args
+// may hold: those that change which entries fd lists, and nothing else.
+// What fd prints, the pattern and the paths are tfx's, since tfx reads
+// what fd prints; so is whether the hidden files are listed, which
+// follows the tab. It is a list of what is allowed, not of what is
+// refused, so that an option fd adds later, or a short option that
+// carries another, is refused until it is known to keep to that.
+// fdFlags take no value; fdValueOptions take one, written after =.
+var (
+	fdFlags = []string{
+		"--no-ignore", "--no-ignore-vcs", "--no-ignore-parent", "--no-global-ignore-file", "--no-require-git",
+		"--follow", "--one-file-system", "--case-sensitive", "--ignore-case",
+	}
+	fdValueOptions = []string{
+		"--exclude", "--max-depth", "--min-depth", "--exact-depth", "--ignore-file", "--ignore-contain",
+		"--size", "--changed-within", "--changed-before", "--extension", "--owner",
+	}
+)
+
+func (fdArgsKind) check(key string, v any) Problems {
+	at := func(i int, format string, args ...any) Problem {
+		return Problem{Key: strings.Split(key, "."), Index: i, Message: key + ": " + fmt.Sprintf(format, args...)}
+	}
+	var ps Problems
+	for i, arg := range as[[]string](v) {
+		name, value, hasValue := strings.Cut(arg, "=")
+		switch {
+		case slices.Contains(fdFlags, name) && !hasValue:
+		case slices.Contains(fdValueOptions, name) && hasValue && value != "":
+		case slices.Contains(fdFlags, name):
+			ps = append(ps, at(i, "%s takes no value", name))
+		case slices.Contains(fdValueOptions, name):
+			ps = append(ps, at(i, "%s takes its value after =, as %s=value: fd would take a word alone as the pattern or a path", name, name))
+		default:
+			ps = append(ps, at(i, "%q is not an option tfx gives fd: it takes %s, and %s with a value after =; nothing that changes what fd prints, its pattern or where it looks, and no short option", arg, strings.Join(fdFlags, ", "), strings.Join(fdValueOptions, ", ")))
+		}
+	}
+	return ps
+}
+func (fdArgsKind) toml(v any) string { return commandKind{}.toml(v) }
+func (fdArgsKind) words() string {
+	return "list of strings: options of fd, among " + codeList(append(slices.Clone(fdFlags), fdValueOptions...))
+}
+
 // isPlaceholder reports whether arg holds one of the placeholders.
 func isPlaceholder(arg string) bool {
 	return slices.ContainsFunc(Placeholders, func(p struct{ Name, Doc string }) bool { return strings.Contains(arg, p.Name) })
@@ -174,6 +222,7 @@ var tables = []table{
 	{"programs", "The programs that open files: the editor (edit) and the default app (open_app). Each is run without a shell. {paths} becomes the paths, one argument each, and {path} the path of the one file acted on; with neither, the paths go at the end. {line} becomes the line to open the file at, which is 1 from a pane, and a program without it is given no line."},
 	{"viewer", "The viewer, which shows a whole file over the panes (enter on a file opens it). Its keys are under [keys], among those read in the viewer."},
 	{"search", "Searching the names in a pane as they are typed."},
+	{"finder", "The finder (finder, f), which lists everything under the directory of the active pane with fd, and narrows the list as you type, by the letters typed in their order; enter goes to what is chosen. It needs fd (https://github.com/sharkdp/fd), and is refused without it. tfx runs fd --color never --print0 --type f --type d, with --hidden where the tab shows the hidden files, so fd leaves out what .gitignore leaves out, as it does by default. On a network volume, fd walks the share itself, outside tfx's limits on reads; closing the finder stops it."},
 	{"theme", "The colors. tfx uses the theme's colors alone, not LS_COLORS, so a file looks the same on every terminal."},
 	{"log", "The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes. It names the files each operation acted on, so read it before you paste it anywhere."},
 }
@@ -205,6 +254,8 @@ var settings = []setting{
 		Doc: `Show the line numbers in the viewer when it opens. toggle_numbers shows and hides them while a file is open.`},
 	{Key: "search.migemo_dict", Kind: offPathKind{}, Value: func(f File) any { return f.Search.MigemoDict },
 		Doc: `A migemo dictionary, so that a search typed in romaji finds Japanese names, or "off". It is C/Migemo's migemo-dict in UTF-8, which the cmigemo package installs (share/migemo/utf-8/migemo-dict); ~ is the home directory.`},
+	{Key: "finder.args", Kind: fdArgsKind{}, Value: func(f File) any { return f.Finder.Args },
+		Doc: `Options added to the fd command, as ["--no-ignore"] to list what .gitignore leaves out, or ["--exclude=node_modules"]. Only options that change which entries fd lists are taken, long ones, a value after =: the command itself is tfx's, since tfx reads what fd prints, and whether the hidden files are listed follows the tab (toggle_hidden). Any other option, and every short one, is refused.`},
 	{Key: "theme.dark", Kind: enumKind{theme.Names()}, Value: func(f File) any { return f.Theme.Dark },
 		Doc: `The theme on a dark terminal background.`},
 	{Key: "theme.light", Kind: enumKind{theme.Names()}, Value: func(f File) any { return f.Theme.Light },

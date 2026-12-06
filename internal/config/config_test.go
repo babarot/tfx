@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -64,6 +65,9 @@ view = "tree"
 editor = ["nvim", "+{line}"]
 open = ["open", "-a", "Preview", "{paths}"]
 
+[finder]
+args = ["--no-ignore", "--follow", "--exclude=node_modules"]
+
 [log]
 rows = 0
 
@@ -86,6 +90,9 @@ delete = []
 	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true, View: "tree"}) || cfg.Log.Rows != 0 ||
 		!slices.Equal(cfg.Programs.Editor, []string{"nvim", "+{line}"}) || !slices.Equal(cfg.Programs.Open, []string{"open", "-a", "Preview", "{paths}"}) {
 		t.Errorf("pane %+v, programs %+v, log %+v", cfg.Pane, cfg.Programs, cfg.Log)
+	}
+	if !slices.Equal(cfg.Finder.Args, []string{"--no-ignore", "--follow", "--exclude=node_modules"}) || len(Default().Finder.Args) != 0 {
+		t.Errorf("finder %+v", cfg.Finder)
 	}
 	if !cfg.Viewer.LineNumbers || Default().Viewer.LineNumbers {
 		t.Errorf("viewer %+v, default %+v", cfg.Viewer, Default().Viewer)
@@ -186,6 +193,51 @@ func TestMistakes(t *testing.T) {
 			name: "paths inside an argument of the editor",
 			src:  "[programs]\neditor = [\"vim\", \"--file={paths}\"]\n",
 			want: `config.toml:2:18: programs.editor: {paths} must be an argument on its own, as it becomes one argument for each path`,
+		},
+		{
+			name: "a word alone in the finder's arguments",
+			src:  "[finder]\nargs = [\"--exclude\", \"node_modules\"]\n",
+			want: `config.toml:2:9: finder.args: --exclude takes its value after =, as --exclude=value`,
+		},
+		{
+			name: "an option that changes what fd prints",
+			src:  "[finder]\nargs = [\"--no-ignore\", \"--exec=rm\"]\n",
+			want: `config.toml:2:24: finder.args: "--exec=rm" is not an option tfx gives fd`,
+		},
+		{
+			name: "short options that carry one that runs a command",
+			src:  "[finder]\nargs = [\"-Hxrm\"]\n",
+			want: `finder.args: "-Hxrm" is not an option tfx gives fd`,
+		},
+		{
+			name: "a capital short option that runs a command",
+			src:  "[finder]\nargs = [\"-HXrm\"]\n",
+			want: `finder.args: "-HXrm" is not an option tfx gives fd`,
+		},
+		{
+			name: "an alias of --quiet",
+			src:  "[finder]\nargs = [\"--has-results\"]\n",
+			want: `finder.args: "--has-results" is not an option tfx gives fd`,
+		},
+		{
+			name: "an option that takes the next argument as a pattern",
+			src:  "[finder]\nargs = [\"--and\"]\n",
+			want: `finder.args: "--and" is not an option tfx gives fd`,
+		},
+		{
+			name: "the hidden files, which follow the tab",
+			src:  "[finder]\nargs = [\"--unrestricted\"]\n",
+			want: `finder.args: "--unrestricted" is not an option tfx gives fd`,
+		},
+		{
+			name: "a value given to a flag",
+			src:  "[finder]\nargs = [\"--follow=yes\"]\n",
+			want: `finder.args: --follow takes no value`,
+		},
+		{
+			name: "the end of the options in the finder's arguments",
+			src:  "[finder]\nargs = [\"--\"]\n",
+			want: `finder.args: "--" is not an option tfx gives fd`,
 		},
 		{
 			name: "too many log rows",
@@ -346,6 +398,37 @@ interactive = true
 		_, err := Load(path)
 		if err == nil || !strings.Contains(strings.ReplaceAll(err.Error(), path, "c.toml"), tt.want) {
 			t.Errorf("%q: %v, want %q", tt.src, err, tt.want)
+		}
+	}
+}
+
+// Every option [finder] args takes is one the installed fd knows, and
+// lists entries as tfx reads them. Skipped where fd is not installed.
+func TestFinderArgsFdKnows(t *testing.T) {
+	if _, err := exec.LookPath("fd"); err != nil {
+		t.Skip("fd is not installed")
+	}
+	values := map[string]string{
+		"--exclude": "x", "--max-depth": "1", "--min-depth": "1", "--exact-depth": "1", "--ignore-file": "/dev/null",
+		"--ignore-contain": "x", "--size": "-1k", "--changed-within": "1d", "--changed-before": "1d",
+		"--extension": "txt", "--owner": "root",
+	}
+	args := slices.Clone(fdFlags)
+	for _, o := range fdValueOptions {
+		v, ok := values[o]
+		if !ok {
+			t.Fatalf("no value to try %s with", o)
+		}
+		args = append(args, o+"="+v)
+	}
+	if ps := (fdArgsKind{}).check("finder.args", args); len(ps) > 0 {
+		t.Fatal(ps)
+	}
+	dir := t.TempDir()
+	for _, a := range args {
+		cmd := exec.Command("fd", a, "--color", "never", "--print0", "--type", "f", "--type", "d", ".", dir)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("fd %s: %v: %s", a, err, out)
 		}
 	}
 }

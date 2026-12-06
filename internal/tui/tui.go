@@ -58,6 +58,12 @@ type Engine interface {
 	// Mounts are the volumes mounted, for the list of volumes; from a
 	// command, as Rename.
 	Mounts() ([]model.Volume, error)
+	// Find starts listing everything under dir for the finder, the hidden
+	// files among them when hidden is set, and returns the generation of
+	// its events; StopFind stops the find of gen. A find started stops the
+	// one before.
+	Find(dir string, hidden bool) uint64
+	StopFind(gen uint64)
 }
 
 // Settings are what the screen takes from the config file and the
@@ -115,6 +121,9 @@ type Settings struct {
 	// arguments, as Editor, run for each file; none when there is no
 	// such program.
 	Open []string
+	// Finder says fd was found, which the finder runs: without it, the
+	// finder is refused.
+	Finder bool
 	// Migemo loads the migemo dictionary; nil when there is none.
 	Migemo func() (*migemo.Dict, error)
 	// NoPlaceholders says the terminal answers the kitty graphics query
@@ -325,8 +334,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.light = !msg.IsDark()
 		m.st = newStyles(m.palette())
 	case eventMsg:
-		m.event(engine.Event(msg))
-		return tea.Batch(m.listen(), m.tick())
+		cmd := m.event(engine.Event(msg))
+		return tea.Batch(cmd, m.listen(), m.tick())
 	case logMsg:
 		return m.watchLog()
 	case tickMsg:
@@ -342,7 +351,9 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		}
 		if m.pop != nil {
 			if sp := m.pop.spec(m); sp.text != nil {
+				before := sp.text.String()
 				sp.text.insert(msg.Content)
+				return sp.textEdited(before)
 			}
 		}
 	case tea.MouseMsg:
@@ -356,6 +367,8 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 		m.encoded(msg)
 	case migemoMsg:
 		m.migemoLoaded(msg)
+	case narrowedMsg:
+		return m.narrowed(msg)
 	case ranMsg:
 		m.ran(msg)
 		return m.tick()
@@ -371,12 +384,16 @@ func (m *Model) update(msg tea.Msg) tea.Cmd {
 
 // event takes a result of the engine to the pane it is for. A directory
 // that could not be entered is told of, and left for the one the pane came
-// from.
-func (m *Model) event(ev engine.Event) {
+// from. What the finder found goes to the finder.
+func (m *Model) event(ev engine.Event) tea.Cmd {
 	if ev.Job != nil {
 		m.jobEvent(*ev.Job)
-		return
+		return nil
 	}
+	if ev.Find != nil {
+		return m.findEvent(*ev.Find)
+	}
+	defer m.seekAll()
 	for _, pn := range m.panes {
 		p := pn.tab()
 		for _, d := range p.opened {
@@ -390,7 +407,7 @@ func (m *Model) event(ev engine.Event) {
 			if failed != nil {
 				m.line.Fail(m.now(), name.Display(filepath.Base(d.path))+": "+readError(failed)+"; folded")
 			}
-			return
+			return nil
 		}
 		if p.view != ev.View {
 			continue
@@ -400,10 +417,20 @@ func (m *Model) event(ev engine.Event) {
 			m.sayLeft(&p.listing)
 		}
 		if !ok || failed == nil {
-			return
+			return nil
 		}
 		m.line.Fail(m.now(), name.Display(filepath.Base(p.path))+": "+readError(failed))
 		p.open(m.eng, p.from, filepath.Base(p.path), "")
+		return nil
+	}
+	return nil
+}
+
+// seekAll puts the cursor of each tab shown on the entry the finder chose
+// for it, once its row shows.
+func (m *Model) seekAll() {
+	for _, pn := range m.panes {
+		m.seekFound(pn.tab())
 	}
 }
 
@@ -419,7 +446,7 @@ func (m *Model) tick() tea.Cmd {
 			due = until
 		}
 	}
-	for _, until := range []time.Time{m.paceDue(now), m.armedDue(now)} {
+	for _, until := range []time.Time{m.paceDue(now), m.armedDue(now), m.finderDue(now)} {
 		if !until.IsZero() && (due.IsZero() || until.Before(due)) {
 			due = until
 		}

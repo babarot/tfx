@@ -33,6 +33,7 @@ type File struct {
 	Trash    Trash    `toml:"trash"`
 	Programs Programs `toml:"programs"`
 	Search   Search   `toml:"search"`
+	Finder   Finder   `toml:"finder"`
 	Theme    Theme    `toml:"theme"`
 	Log      Log      `toml:"log"`
 	Viewer   Viewer   `toml:"viewer"`
@@ -97,6 +98,12 @@ type Search struct {
 	MigemoDict string `toml:"migemo_dict"`
 }
 
+// Finder is the finder, which lists what is under a directory with fd.
+type Finder struct {
+	// Args are added to the fd command tfx makes.
+	Args []string `toml:"args"`
+}
+
 // Action is a command of [[actions]]: a program run on the files of the
 // active pane, with no shell.
 type Action struct {
@@ -151,6 +158,7 @@ type doc struct {
 	Trash    Trash          `toml:"trash"`
 	Programs Programs       `toml:"programs"`
 	Search   Search         `toml:"search"`
+	Finder   Finder         `toml:"finder"`
 	Theme    Theme          `toml:"theme"`
 	Log      Log            `toml:"log"`
 	Viewer   Viewer         `toml:"viewer"`
@@ -165,6 +173,7 @@ func Default() File {
 		Pane:    Pane{Sort: "name", DirsFirst: true, View: "list"},
 		Tabs:    Tabs{ShowNumbers: true, NewDir: "current"},
 		Search:  Search{MigemoDict: Off},
+		Finder:  Finder{Args: []string{}},
 		Theme:   Theme{Dark: theme.DefaultDark, Light: theme.DefaultLight},
 		Log:     Log{Level: "info", Rows: 4},
 	}
@@ -232,12 +241,12 @@ func Load(path string) (File, error) {
 // the file in the mistakes reported.
 func Parse(path string, src []byte) (File, error) {
 	cfg := Default()
-	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Programs: cfg.Programs, Search: cfg.Search, Theme: cfg.Theme, Log: cfg.Log, Viewer: cfg.Viewer}
+	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Programs: cfg.Programs, Search: cfg.Search, Finder: cfg.Finder, Theme: cfg.Theme, Log: cfg.Log, Viewer: cfg.Viewer}
 	if err := toml.NewDecoder(bytes.NewReader(src)).DisallowUnknownFields().Decode(&d); err != nil {
 		return File{}, Report(path, decodeProblems(err))
 	}
 	cfg.Preview, cfg.Pane, cfg.Tabs, cfg.Trash, cfg.Programs = d.Preview, d.Pane, d.Tabs, d.Trash, d.Programs
-	cfg.Search, cfg.Theme, cfg.Log, cfg.Viewer = d.Search, d.Theme, d.Log, d.Viewer
+	cfg.Search, cfg.Finder, cfg.Theme, cfg.Log, cfg.Viewer = d.Search, d.Finder, d.Theme, d.Log, d.Viewer
 	cfg.Actions = d.Actions
 	cfg.Keys = keysFrom(d.Keys)
 	if ps := append(checkSettings(cfg), checkActions(cfg.Actions)...); len(ps) > 0 {

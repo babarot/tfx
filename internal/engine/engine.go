@@ -119,6 +119,8 @@ type View int
 type Event struct {
 	// Job, when set, is a job's state, and the rest is empty.
 	Job *Job
+	// Find, when set, is what the finder found, and the rest is empty.
+	Find *Finding
 
 	View View
 	// Gen is the open the result belongs to, as Open returned it. The
@@ -173,6 +175,12 @@ type Options struct {
 	// names. A failure names the paths it is about as *model.PathsError.
 	// nil when none is set: a trash job then fails.
 	Trash func(ctx context.Context, paths []string) error
+	// Find lists everything under dir, the hidden files among them when
+	// hidden is set, giving found what it lists as it comes until it ends
+	// or ctx is done: paths under dir, as dir joined to the path, each
+	// directory with a slash at its end. nil when there is no finder: a
+	// find then ends at once with ErrNoFinder.
+	Find func(ctx context.Context, dir string, hidden bool, found func(items []string)) error
 	// Run is the run's ID, part of the names of the files the jobs write
 	// for a moment, so that a file left by another run is never taken for
 	// one of this run's.
@@ -212,6 +220,11 @@ type Engine struct {
 
 	events *queue
 	stops  []func()
+
+	ticker Ticker
+	find   func(ctx context.Context, dir string, hidden bool, found func(items []string)) error
+	// finding is the find running; nil when none is.
+	finding *findRun
 
 	run    string
 	trash  func(ctx context.Context, paths []string) error
@@ -283,6 +296,8 @@ func New(fsys FS, opt Options) *Engine {
 		events:  newQueue(ctx),
 		run:     opt.Run,
 		trash:   opt.Trash,
+		ticker:  ticker,
+		find:    opt.Find,
 		jobs:    map[uint64]*jobRun{},
 	}
 	if e.run == "" {

@@ -112,6 +112,16 @@ path, or `"off"` · Default: `"off"`
 
 A migemo dictionary, so that a search typed in romaji finds Japanese names, or "off". It is C/Migemo's migemo-dict in UTF-8, which the cmigemo package installs (share/migemo/utf-8/migemo-dict); ~ is the home directory.
 
+## [finder]
+
+The finder (finder, f), which lists everything under the directory of the active pane with fd, and narrows the list as you type, by the letters typed in their order; enter goes to what is chosen. It needs fd (https://github.com/sharkdp/fd), and is refused without it. tfx runs fd --color never --print0 --type f --type d, with --hidden where the tab shows the hidden files, so fd leaves out what .gitignore leaves out, as it does by default. On a network volume, fd walks the share itself, outside tfx's limits on reads; closing the finder stops it.
+
+### finder.args
+
+list of strings: options of fd, among `--no-ignore`, `--no-ignore-vcs`, `--no-ignore-parent`, `--no-global-ignore-file`, `--no-require-git`, `--follow`, `--one-file-system`, `--case-sensitive`, `--ignore-case`, `--exclude`, `--max-depth`, `--min-depth`, `--exact-depth`, `--ignore-file`, `--ignore-contain`, `--size`, `--changed-within`, `--changed-before`, `--extension`, `--owner` · Default: `[]`
+
+Options added to the fd command, as ["--no-ignore"] to list what .gitignore leaves out, or ["--exclude=node_modules"]. Only options that change which entries fd lists are taken, long ones, a value after =: the command itself is tfx's, since tfx reads what fd prints, and whether the hidden files are listed follows the tab (toggle_hidden). Any other option, and every short one, is refused.
+
 ## [theme]
 
 The colors. tfx uses the theme's colors alone, not LS_COLORS, so a file looks the same on every terminal.
@@ -217,6 +227,7 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 | `retry` | `R` | retry |
 | `search` | `/` | search |
 | `search_next` | `n` | next match |
+| `finder` | `f` | find |
 | `toggle_hidden` | `.` | hidden files |
 | `sort` | `s` | sort |
 | `toggle_tree` | `T` | tree |

@@ -27,13 +27,21 @@ type popupSpec struct {
 	// wide asks for the wide width; the narrow one otherwise.
 	wide bool
 	// text is the text box, which has the focus while the popup is open.
-	text *input
+	// aside is a few words drawn right of it, such as how many items are
+	// listed; edited, when set, is told each time what is typed changes.
+	text   *input
+	aside  string
+	edited func() tea.Cmd
 	// note is a line under the text box: why what is typed cannot be
 	// taken, or what is being done with it. failed draws it as a failure.
 	note   string
 	failed bool
-	// list is the list to choose from.
-	list *popupList
+	// list is the list to choose from. fixed keeps it at the most rows it
+	// may show, so that the popup does not grow as items come; empty is
+	// what it says with no item, "(nothing matches)" when unset.
+	list  *popupList
+	fixed bool
+	empty string
 	// body is the text to read, as lines, scrolled from *bodyTop.
 	body    []string
 	bodyTop *int
@@ -57,11 +65,43 @@ type popupKey struct {
 }
 
 // popupList is a list of items with a cursor at *sel and its first item
-// shown at *top. Each item takes height rows, one when unset.
+// shown at *top. Each item takes height rows, one when unset. A long list
+// gives its items by count and item instead of items, so that only those
+// drawn are made.
 type popupList struct {
 	items    []listItem
+	count    int
+	item     func(i int) listItem
 	sel, top *int
 	height   int
+	// moved, when set, is told each time the keys or the mouse move the
+	// cursor.
+	moved func()
+}
+
+// choose puts the cursor on item n, as the keys or the mouse ask, and
+// tells the list when it moved.
+func (l *popupList) choose(n int) {
+	if n != *l.sel && l.moved != nil {
+		l.moved()
+	}
+	*l.sel = n
+}
+
+// size is how many items the list has.
+func (l *popupList) size() int {
+	if l.item != nil {
+		return l.count
+	}
+	return len(l.items)
+}
+
+// at is item i of the list.
+func (l *popupList) at(i int) listItem {
+	if l.item != nil {
+		return l.item(i)
+	}
+	return l.items[i]
 }
 
 // per is how many rows an item of the list takes.
@@ -71,14 +111,14 @@ func (l *popupList) per() int { return max(l.height, 1) }
 // direction of d first, then the other way: a heading is passed over. It
 // is n, kept in the list, when there is none.
 func (l *popupList) near(n, d int) int {
-	n = max(0, min(n, len(l.items)-1))
+	n = max(0, min(n, l.size()-1))
 	step := 1
 	if d < 0 {
 		step = -1
 	}
 	for _, s := range []int{step, -step} {
-		for i := n; i >= 0 && i < len(l.items); i += s {
-			if !l.items[i].head {
+		for i := n; i >= 0 && i < l.size(); i += s {
+			if !l.at(i).head {
 				return i
 			}
 		}
@@ -119,6 +159,9 @@ func (m *Model) closePopup() {
 	if c, ok := m.pop.(*conflictPopup); ok {
 		c.hide(m)
 	}
+	if f, ok := m.pop.(*finderPopup); ok {
+		m.eng.StopFind(f.gen)
+	}
 	m.pop = nil
 	m.popTop = -1
 }
@@ -129,11 +172,15 @@ func (m *Model) closePopup() {
 func (m *Model) popupKey(msg tea.KeyPressMsg) tea.Cmd {
 	sp := m.pop.spec(m)
 	k := msg.String()
+	before := ""
+	if sp.text != nil {
+		before = sp.text.String()
+	}
 	switch {
 	case k == keymap.Back:
 		if sp.text != nil && !sp.text.empty() {
 			sp.text.clear()
-			return nil
+			return sp.textEdited(before)
 		}
 		m.closePopup()
 		return nil
@@ -143,7 +190,7 @@ func (m *Model) popupKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	case sp.text != nil && sp.text.edit(m.km, msg):
-		return nil
+		return sp.textEdited(before)
 	}
 	for _, pk := range sp.keys {
 		if m.km.Matches(pk.action, k) {
@@ -168,11 +215,20 @@ func (m *Model) popupKey(msg tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
+// textEdited tells the popup that what is typed changed from before, when
+// it did and the popup wants to know.
+func (sp popupSpec) textEdited(before string) tea.Cmd {
+	if sp.edited == nil || sp.text == nil || sp.text.String() == before {
+		return nil
+	}
+	return sp.edited()
+}
+
 // popupMove moves the list's cursor, or scrolls the body, by d.
 func (m *Model) popupMove(sp popupSpec, d int) {
 	switch {
 	case sp.list != nil:
-		*sp.list.sel = sp.list.near(*sp.list.sel+d, d)
+		sp.list.choose(sp.list.near(*sp.list.sel+d, d))
 	case sp.bodyTop != nil:
 		*sp.bodyTop = max(0, min(*sp.bodyTop+d, len(sp.body)-m.popupRows(sp)))
 	}
@@ -183,7 +239,10 @@ func (m *Model) popupRows(sp popupSpec) int {
 	n, per := len(sp.body), 1
 	if sp.list != nil {
 		per = sp.list.per()
-		n = len(sp.list.items) * per
+		n = sp.list.size() * per
+		if sp.fixed {
+			n = popupMaxRows
+		}
 	}
 	room := m.height - 2*popupMargin - 2 - m.popupHead(sp) - popupFootRows
 	// Whole items only: the rows of an item are not split.
@@ -255,8 +314,16 @@ func (m *Model) drawPopup() popupBox {
 	if sp.text != nil {
 		var l line
 		l.add(m.st.popPrompt, " > ")
-		s, at := sp.text.view(max(inner-4, 1))
+		asideW := 0
+		if sp.aside != "" {
+			asideW = ansi.StringWidth(sp.aside) + 2
+		}
+		s, at := sp.text.view(max(inner-4-asideW, 1))
 		l.add(m.st.popText, s)
+		if sp.aside != "" {
+			l.pad(m.st.pop, max(inner-asideW, l.w))
+			l.add(m.st.popNote, sp.aside+" ")
+		}
 		box.cursor = tea.NewCursor(1+3+at, len(lines))
 		lines = append(lines, row(l))
 	}
@@ -272,13 +339,14 @@ func (m *Model) drawPopup() popupBox {
 	box.listAt, box.rows = len(lines), rows
 	switch {
 	case sp.list != nil:
-		items := sp.list.items
-		per := sp.list.per()
+		list := sp.list
+		size := list.size()
+		per := list.per()
 		shown := rows / per
-		sel, first := *sp.list.sel, *sp.list.top
-		first = max(0, min(first, len(items)-shown))
+		sel, first := *list.sel, *list.top
+		first = max(0, min(first, size-shown))
 		// The heading over the item chosen shows with it.
-		if sel > 0 && sel-1 < len(items) && items[sel-1].head {
+		if sel > 0 && sel-1 < size && list.at(sel-1).head {
 			first = min(first, sel-1)
 		} else {
 			first = min(first, sel)
@@ -290,12 +358,15 @@ func (m *Model) drawPopup() popupBox {
 		for i := range rows {
 			var l line
 			n := first + i/per
-			if n < len(items) && items[n].head {
-				l.add(m.st.popNote, " "+items[n].text)
-			} else if n < len(items) && items[n].draw != nil {
-				l.addLine(items[n].draw(inner-1, n == sel)[i%per])
-			} else if n < len(items) {
-				it := items[n]
+			var it listItem
+			if n < size {
+				it = list.at(n)
+			}
+			if n < size && it.head {
+				l.add(m.st.popNote, " "+it.text)
+			} else if n < size && it.draw != nil {
+				l.addLine(it.draw(inner-1, n == sel)[i%per])
+			} else if n < size {
 				st, nt := m.st.popText, m.st.popNote
 				if n == sel {
 					st, nt = m.st.popSel, m.st.popSelNote
@@ -305,10 +376,14 @@ func (m *Model) drawPopup() popupBox {
 				l.add(nt, rjust(it.note, noteW)+" ")
 				l.pad(st, inner-1)
 			} else if n == 0 {
-				l.add(m.st.popNote, "   (nothing matches)")
+				empty := sp.empty
+				if empty == "" {
+					empty = "(nothing matches)"
+				}
+				l.add(m.st.popNote, "   "+empty)
 			}
 			l.pad(m.st.pop, inner-1)
-			l.addLine(m.scrollCellOn(m.st.pop, i, rows, first*per, len(items)*per))
+			l.addLine(m.scrollCellOn(m.st.pop, i, rows, first*per, size*per))
 			lines = append(lines, row(l))
 		}
 	case sp.bodyTop != nil:

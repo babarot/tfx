@@ -112,6 +112,9 @@ var Defaults = []Def{
 	{"retry", ScopePane, []string{"R"}, "retry"},
 	{"search", ScopePane, []string{"/"}, "search"},
 	{"search_next", ScopePane, []string{"n"}, "next match"},
+	// Lists everything under the tab's directory with fd, narrowed as one
+	// types, and goes to what is chosen.
+	{"finder", ScopePane, []string{"f"}, "find"},
 	// How the tab shown lists its directory: the hidden files shown or
 	// not, and the order chosen from a list.
 	{"toggle_hidden", ScopePane, []string{"."}, "hidden files"},

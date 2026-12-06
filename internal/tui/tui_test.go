@@ -58,7 +58,26 @@ type fakeEngine struct {
 	// mounts are what Mounts reads, mountsErr why it fails.
 	mounts    []model.Volume
 	mountsErr error
+	// finds are the finds started, findStops the finds stopped.
+	finds     []fakeFind
+	findStops []uint64
 }
+
+// fakeFind is a find asked for: its directory, whether the hidden files
+// are listed, and its generation.
+type fakeFind struct {
+	dir    string
+	hidden bool
+	gen    uint64
+}
+
+func (f *fakeEngine) Find(dir string, hidden bool) uint64 {
+	f.gen++
+	f.finds = append(f.finds, fakeFind{dir, hidden, f.gen})
+	return f.gen
+}
+
+func (f *fakeEngine) StopFind(gen uint64) { f.findStops = append(f.findStops, gen) }
 
 func (f *fakeEngine) Mounts() ([]model.Volume, error) { return f.mounts, f.mountsErr }
 

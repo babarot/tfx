@@ -128,6 +128,9 @@ type tab struct {
 	renaming map[uint64]bool
 	// run is the run's ID: the files this run is writing are not shown.
 	run string
+	// seek is the path of the entry the finder chose, which the cursor
+	// goes to once its row shows; "" when there is none.
+	seek string
 }
 
 // freshFor is how long a row that came or changed stands out.
@@ -370,6 +373,7 @@ func (p *tab) open(eng Engine, dir, back, from string) {
 	p.fresh, p.listed = map[string]time.Time{}, false
 	p.reshown = false
 	p.back, p.from = back, from
+	p.seek = ""
 }
 
 // show reads the tab again as it is shown, keeping what it had: the rows

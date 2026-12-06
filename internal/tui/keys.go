@@ -31,6 +31,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.search != nil {
 		return m.searchKey(msg)
 	}
+	// A key pressed takes the cursor from the entry the finder chose,
+	// still to be read: it is not moved there after.
+	m.panes[m.active].tab().seek = ""
 	for _, s := range []keymap.Scope{keymap.ScopeGlobal, keymap.ScopeNav, keymap.ScopePane} {
 		for _, a := range m.km.Actions(s) {
 			if m.km.Matches(a, k) {
@@ -102,6 +105,8 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 		m.startSearch()
 	case "search_next":
 		m.searchNext()
+	case "finder":
+		m.openFinder(p)
 	case "toggle_hidden":
 		m.toggleHidden(p)
 	case "sort":

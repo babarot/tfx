@@ -18,6 +18,7 @@ tfx is at an early stage. It runs on macOS and Linux.
 - `L` lists the volumes mounted with their free space, and the places you keep, to go to
 - A preview and a viewer: text highlighted, binary as hex, and images drawn in the terminal (with the kitty graphics protocol where the terminal has it, and half blocks elsewhere)
 - Search as you type, with romaji finding Japanese names through migemo
+- `f` finds everything below a directory with fd, narrowed as you type, and goes to what you choose
 - Zip files opened as read-only directories, and extracted
 - Your own commands in the config file, and your editor and the default app on the files
 - `?` lists the keys, and `ctrl+p` runs any action by its name
@@ -49,6 +50,7 @@ The keys are those of a pane unless a popup is open. These are the ones used mos
 | `d` / `D` | send to the trash / delete for good (`D` asks first) |
 | `r` / `K` | rename / make a directory |
 | `/` `n` | search, next match |
+| `f` | find everything below the directory with [fd](https://github.com/sharkdp/fd), narrowed as you type, and go to what you choose |
 | `v` | preview |
 | `/` `n` `N` `w` `#` `:` `e` | in the viewer (`enter` on a file): search, next and previous match, wrap lines, line numbers, go to a line, open the editor at the line shown |
 | `t` `x` `[` `]` `1`–`9` | new tab, close tab, previous and next tab, tab by number |

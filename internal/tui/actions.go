@@ -336,6 +336,7 @@ var archiveRefusals = map[keymap.Action]string{
 	"move": readOnly + "; c copies out of it",
 	"edit": notOnDisk, "open_app": notOnDisk, "copy_path": notOnDisk,
 	"extract": "c copies out of an archive",
+	"finder":  "fd does not look inside an archive",
 }
 
 const notOnDisk = "the files of an archive are not on the disk; c copies them out"
