@@ -20,6 +20,39 @@ const dict = `;; a comment
 test	テスト
 `
 
+func TestFind(t *testing.T) {
+	d, err := Load(strings.NewReader(dict))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		query, text string
+		want        [][2]int
+	}{
+		{"ab", "xAbyabz", [][2]int{{1, 3}, {4, 6}}},
+		{"ab", "aab", [][2]int{{1, 3}}},
+		{"zz", "none", nil},
+		// Offsets are bytes of the text, which has wide characters.
+		{"kanji", "a漢字b感じ", [][2]int{{1, 7}, {8, 14}}},
+		{"", "abc", nil},
+	} {
+		got := Compile(d, tt.query).Find(tt.text)
+		if len(got) != len(tt.want) {
+			t.Errorf("Find(%q, %q) = %v, want %v", tt.query, tt.text, got, tt.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != tt.want[i] {
+				t.Errorf("Find(%q, %q) = %v, want %v", tt.query, tt.text, got, tt.want)
+			}
+		}
+	}
+	var none *Matcher
+	if none.Find("a") != nil {
+		t.Error("a nil matcher finds")
+	}
+}
+
 func TestToHiragana(t *testing.T) {
 	for _, tt := range []struct{ in, kana, rest string }{
 		{"kanji", "かんじ", ""},

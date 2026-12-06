@@ -10,6 +10,7 @@ import (
 
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Dict is a migemo dictionary: readings in order, with their words.
@@ -152,6 +153,46 @@ func (m *Matcher) Match(name string) bool {
 		}
 	}
 	return false
+}
+
+// Find gives where name holds what the matcher finds, as byte offsets
+// [start, end) in name, in order and not overlapping: at each place the
+// longest match is taken, and the search goes on after it.
+func (m *Matcher) Find(name string) [][2]int {
+	if m == nil || m.root.next == nil {
+		return nil
+	}
+	type at struct {
+		r rune
+		b int
+	}
+	var rs []at
+	for b, r := range name {
+		rs = append(rs, at{unicode.ToLower(r), b})
+	}
+	var out [][2]int
+	for i := 0; i < len(rs); {
+		n, end := m.root, -1
+		for j := i; j < len(rs); j++ {
+			if n = n.next[rs[j].r]; n == nil {
+				break
+			}
+			if n.end {
+				end = j + 1
+			}
+		}
+		if end < 0 {
+			i++
+			continue
+		}
+		to := len(name)
+		if end < len(rs) {
+			to = rs[end].b
+		}
+		out = append(out, [2]int{rs[i].b, to})
+		i = end
+	}
+	return out
 }
 
 // Len is the number of readings, for the log.

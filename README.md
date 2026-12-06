@@ -50,6 +50,7 @@ The keys are those of a pane unless a popup is open. These are the ones used mos
 | `r` / `K` | rename / make a directory |
 | `/` `n` | search, next match |
 | `v` | preview |
+| `/` `n` `N` `w` `#` `:` `e` | in the viewer (`enter` on a file): search, next and previous match, wrap lines, line numbers, go to a line, open the editor at the line shown |
 | `t` `x` `[` `]` `1`–`9` | new tab, close tab, previous and next tab, tab by number |
 | `L` / `J` | volumes and places / jobs |
 | `e` / `O` / `Y` | editor / default app / copy the path |

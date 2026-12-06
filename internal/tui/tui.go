@@ -105,6 +105,9 @@ type Settings struct {
 	// LogRows is how many records the log area shows; 0 starts with it
 	// hidden ([log] rows).
 	LogRows int
+	// LineNumbers starts the viewer with its line numbers shown ([viewer]
+	// line_numbers).
+	LineNumbers bool
 	// Editor is the editor and its arguments, with the placeholders
 	// command.Expand replaces: {paths} among them.
 	Editor []string
@@ -208,6 +211,9 @@ type Model struct {
 	// preview is the preview, view the viewer when it is open.
 	preview previewState
 	view    *viewState
+	// wrap and numbers are how the viewer shows a file, kept from one file
+	// to the next: lines folded at the width, and the line numbers.
+	wrap, numbers bool
 	// kitty is true once the terminal says it draws images, cell the
 	// pixels of a cell as it says; gfx sends to it what draws or takes
 	// away an image (tea.Raw; a test records it instead).
@@ -244,6 +250,7 @@ func New(eng Engine, km keymap.Map, log *slog.Logger, set Settings) *Model {
 	m.left, m.split = set.Layout.Left, set.Layout.Split
 	m.places, m.saver = slices.Clone(set.Places), &placesSaver{}
 	m.popTop = -1
+	m.numbers = set.LineNumbers
 	m.st = newStyles(m.palette())
 	m.gfx = func(seq string) tea.Cmd { return tea.Raw(seq) }
 	m.jobs, m.retried, m.hidden, m.leftSaid = map[uint64]engine.Job{}, map[uint64]bool{}, map[uint64]string{}, map[string]bool{}

@@ -92,6 +92,16 @@ list of strings: a program and its arguments · Example: `["xdg-open", "{paths}"
 
 The program that opens a file with its app, and its arguments. It is run once for each file. With none set, it is the system's: open on macOS, xdg-open elsewhere.
 
+## [viewer]
+
+The viewer, which shows a whole file over the panes (enter on a file opens it). Its keys are under [keys], among those read in the viewer.
+
+### viewer.line_numbers
+
+`true` or `false` · Default: `false`
+
+Show the line numbers in the viewer when it opens. toggle_numbers shows and hides them while a file is open.
+
 ## [search]
 
 Searching the names in a pane as they are typed.
@@ -223,6 +233,20 @@ The keys of each action, by the action's name: a key, a list of keys, or [] to l
 | `tab_7` | `7` | tab 7 |
 | `tab_8` | `8` | tab 8 |
 | `tab_9` | `9` | tab 9 |
+
+### In the viewer
+
+| Action | Keys | Does |
+|---|---|---|
+| `find` | `/` | search |
+| `find_next` | `n` | next match |
+| `find_prev` | `N` | previous match |
+| `toggle_wrap` | `w` | wrap |
+| `scroll_left` | `left`, `h` | scroll left |
+| `scroll_right` | `right`, `l` | scroll right |
+| `toggle_numbers` | `#` | line numbers |
+| `goto_line` | `:` | go to line |
+| `edit_here` | `e` | editor at this line |
 
 ### In a popup that lists things
 

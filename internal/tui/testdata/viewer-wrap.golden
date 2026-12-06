@@ -1,0 +1,92 @@
+-- screen --
+ tfx   1 tfx  [+]                                  1 tfx  [+]                                       
+╭ main.go ─────────────────────────────────────────────────────────────────────────────────────────╮
+│1 package main                                                                                    │
+│2                                                                                                 │
+│3 import "fmt"                                                                                    │
+│4                                                                                                 │
+│5 // a comment that is longer than the screen is wide, a comment that is longer than the screen i │
+│  s wide, a comment that is longer than the screen is wide,                                       │
+│6 func main() {                                                                                   │
+│7     fmt.Println("hello, main")                                                                  │
+│8 }                                                                                               │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+ wrap on                                                           line 1/8 · wrap · /main · ? keys 
+-- styles --
+L1 0-5 fg=#96bfff bg=#3b3b52 bold
+L1 5-6 bg=#1e1e2e
+L1 6-13 fg=#e0e4f0 bg=#525270 bold
+L1 13-50 fg=#8888a4 bg=#1e1e2e
+L1 50-57 fg=#e0e4f0 bg=#3b3b52
+L1 57-100 fg=#8888a4 bg=#1e1e2e
+L2 0-2 fg=#96bfff bg=#1e1e2e
+L2 2-10 fg=#8888a4 bg=#1e1e2e
+L2 10-100 fg=#96bfff bg=#1e1e2e
+L3 0-1 fg=#96bfff bg=#1e1e2e
+L3 1-3 fg=#706f87 bg=#1e1e2e
+L3 3-11 fg=#d4b0ff bg=#1e1e2e
+L3 11-15 fg=#ffe5a0 bg=#3b3b52 bold underline
+L3 15-100 fg=#96bfff bg=#1e1e2e
+L4 0-1 fg=#96bfff bg=#1e1e2e
+L4 1-99 fg=#706f87 bg=#1e1e2e
+L4 99-100 fg=#96bfff bg=#1e1e2e
+L5 0-1 fg=#96bfff bg=#1e1e2e
+L5 1-3 fg=#706f87 bg=#1e1e2e
+L5 3-10 fg=#d4b0ff bg=#1e1e2e
+L5 10-99 fg=#b5f0b0 bg=#1e1e2e
+L5 99-100 fg=#96bfff bg=#1e1e2e
+L6 0-1 fg=#96bfff bg=#1e1e2e
+L6 1-99 fg=#706f87 bg=#1e1e2e
+L6 99-100 fg=#96bfff bg=#1e1e2e
+L7 0-1 fg=#96bfff bg=#1e1e2e
+L7 1-3 fg=#706f87 bg=#1e1e2e
+L7 3-99 fg=#706f87 bg=#1e1e2e italic
+L7 99-100 fg=#96bfff bg=#1e1e2e
+L8 0-3 fg=#96bfff bg=#1e1e2e
+L8 3-99 fg=#706f87 bg=#1e1e2e italic
+L8 99-100 fg=#96bfff bg=#1e1e2e
+L9 0-1 fg=#96bfff bg=#1e1e2e
+L9 1-3 fg=#706f87 bg=#1e1e2e
+L9 3-8 fg=#d4b0ff bg=#1e1e2e
+L9 8-12 fg=#ffe5a0 bg=#1e1e2e bold underline
+L9 12-99 fg=#e0e4f0 bg=#1e1e2e
+L9 99-100 fg=#96bfff bg=#1e1e2e
+L10 0-1 fg=#96bfff bg=#1e1e2e
+L10 1-7 fg=#706f87 bg=#1e1e2e
+L10 7-11 fg=#e0e4f0 bg=#1e1e2e
+L10 11-18 fg=#96bfff bg=#1e1e2e
+L10 18-19 fg=#e0e4f0 bg=#1e1e2e
+L10 19-27 fg=#b5f0b0 bg=#1e1e2e
+L10 27-31 fg=#ffe5a0 bg=#1e1e2e bold underline
+L10 31-32 fg=#b5f0b0 bg=#1e1e2e
+L10 32-99 fg=#e0e4f0 bg=#1e1e2e
+L10 99-100 fg=#96bfff bg=#1e1e2e
+L11 0-1 fg=#96bfff bg=#1e1e2e
+L11 1-3 fg=#706f87 bg=#1e1e2e
+L11 3-99 fg=#e0e4f0 bg=#1e1e2e
+L11 99-100 fg=#96bfff bg=#1e1e2e
+L12 0-100 fg=#96bfff bg=#1e1e2e
+L13 0-100 fg=#96bfff bg=#1e1e2e
+L14 0-100 fg=#96bfff bg=#1e1e2e
+L15 0-100 fg=#96bfff bg=#1e1e2e
+L16 0-100 fg=#96bfff bg=#1e1e2e
+L17 0-100 fg=#96bfff bg=#1e1e2e
+L18 0-100 fg=#96bfff bg=#1e1e2e
+L19 0-100 fg=#96bfff bg=#1e1e2e
+L20 0-100 fg=#96bfff bg=#1e1e2e
+L21 0-100 fg=#96bfff bg=#1e1e2e
+L22 0-100 fg=#96bfff bg=#1e1e2e
+L23 0-100 fg=#96bfff bg=#1e1e2e
+L24 0-67 fg=#b5f0b0 bg=#1e1e2e
+L24 67-100 fg=#8888a4 bg=#1e1e2e

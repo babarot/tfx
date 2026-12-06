@@ -35,6 +35,7 @@ type File struct {
 	Search   Search   `toml:"search"`
 	Theme    Theme    `toml:"theme"`
 	Log      Log      `toml:"log"`
+	Viewer   Viewer   `toml:"viewer"`
 	// Actions are the commands of [[actions]], in the order of the file.
 	Actions []Action `toml:"actions"`
 	// Keys are the keys set for each action, by its name; the keymap
@@ -118,6 +119,12 @@ type Theme struct {
 	Light string `toml:"light"`
 }
 
+// Viewer is the full-screen viewer of a file.
+type Viewer struct {
+	// LineNumbers starts the viewer with its line numbers shown.
+	LineNumbers bool `toml:"line_numbers"`
+}
+
 type Log struct {
 	Level string `toml:"level"`
 	// Rows is how many records the log area shows; 0 hides it.
@@ -146,6 +153,7 @@ type doc struct {
 	Search   Search         `toml:"search"`
 	Theme    Theme          `toml:"theme"`
 	Log      Log            `toml:"log"`
+	Viewer   Viewer         `toml:"viewer"`
 	Actions  []Action       `toml:"actions"`
 	Keys     map[string]any `toml:"keys"`
 }
@@ -224,12 +232,12 @@ func Load(path string) (File, error) {
 // the file in the mistakes reported.
 func Parse(path string, src []byte) (File, error) {
 	cfg := Default()
-	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Programs: cfg.Programs, Search: cfg.Search, Theme: cfg.Theme, Log: cfg.Log}
+	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Programs: cfg.Programs, Search: cfg.Search, Theme: cfg.Theme, Log: cfg.Log, Viewer: cfg.Viewer}
 	if err := toml.NewDecoder(bytes.NewReader(src)).DisallowUnknownFields().Decode(&d); err != nil {
 		return File{}, Report(path, decodeProblems(err))
 	}
 	cfg.Preview, cfg.Pane, cfg.Tabs, cfg.Trash, cfg.Programs = d.Preview, d.Pane, d.Tabs, d.Trash, d.Programs
-	cfg.Search, cfg.Theme, cfg.Log = d.Search, d.Theme, d.Log
+	cfg.Search, cfg.Theme, cfg.Log, cfg.Viewer = d.Search, d.Theme, d.Log, d.Viewer
 	cfg.Actions = d.Actions
 	cfg.Keys = keysFrom(d.Keys)
 	if ps := append(checkSettings(cfg), checkActions(cfg.Actions)...); len(ps) > 0 {

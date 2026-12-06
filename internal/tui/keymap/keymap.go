@@ -30,6 +30,9 @@ const (
 	ScopeNav    Scope = "nav"
 	// ScopePane is read while a pane has the keys, with no popup open.
 	ScopePane Scope = "pane"
+	// ScopeViewer is read while the viewer shows a file, besides nav and
+	// global.
+	ScopeViewer Scope = "viewer"
 	// ScopePopup is read by a popup that lists things to choose from.
 	ScopePopup Scope = "popup"
 	// ScopeConfirm is read by a popup that asks a yes or no question.
@@ -130,6 +133,18 @@ var Defaults = []Def{
 	{"tab_7", ScopePane, []string{"7"}, "tab 7"},
 	{"tab_8", ScopePane, []string{"8"}, "tab 8"},
 	{"tab_9", ScopePane, []string{"9"}, "tab 9"},
+
+	// The viewer, over the panes: moving is nav's. Search and go to line
+	// ask in a popup. The editor opens at the line shown at the top.
+	{"find", ScopeViewer, []string{"/"}, "search"},
+	{"find_next", ScopeViewer, []string{"n"}, "next match"},
+	{"find_prev", ScopeViewer, []string{"N"}, "previous match"},
+	{"toggle_wrap", ScopeViewer, []string{"w"}, "wrap"},
+	{"scroll_left", ScopeViewer, []string{"left", "h"}, "scroll left"},
+	{"scroll_right", ScopeViewer, []string{"right", "l"}, "scroll right"},
+	{"toggle_numbers", ScopeViewer, []string{"#"}, "line numbers"},
+	{"goto_line", ScopeViewer, []string{":"}, "go to line"},
+	{"edit_here", ScopeViewer, []string{"e"}, "editor at this line"},
 
 	{"choose", ScopePopup, []string{"enter"}, "choose"},
 

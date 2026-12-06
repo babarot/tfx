@@ -170,6 +170,9 @@ func (m *Model) execute(name, dir string, args []string, terminal bool) tea.Cmd 
 func (m *Model) ran(msg ranMsg) {
 	if msg.terminal {
 		m.lent = false
+		if m.view != nil {
+			m.view.refresh = true
+		}
 	} else {
 		m.commands--
 	}

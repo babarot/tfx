@@ -24,6 +24,7 @@ func (h *helpPopup) spec(m *Model) popupSpec {
 		title string
 	}{
 		{keymap.ScopeGlobal, "anywhere"}, {keymap.ScopeNav, "moving"}, {keymap.ScopePane, "in a pane"},
+		{keymap.ScopeViewer, "in the viewer"},
 		{keymap.ScopePopup, "in a list"}, {keymap.ScopeInput, "in a text box"},
 		{keymap.ScopeConfirm, "asked yes or no"}, {keymap.ScopeConflict, "asked about a file in the way"},
 		{keymap.ScopeJobs, "in the jobs"}, {keymap.ScopeDrives, "in the drives"},
@@ -84,17 +85,25 @@ type paletteItem struct {
 // file's own.
 func (m *Model) paletteCommands() []paletteItem {
 	var cs []paletteItem
-	for _, s := range []keymap.Scope{keymap.ScopePane, keymap.ScopeGlobal} {
+	// Over the viewer, the palette runs what the viewer does.
+	scopes, do := []keymap.Scope{keymap.ScopePane, keymap.ScopeGlobal}, m.do
+	if m.view != nil {
+		scopes, do = []keymap.Scope{keymap.ScopeViewer}, m.viewerDo
+	}
+	for _, s := range scopes {
 		for _, a := range m.km.Actions(s) {
 			// A tab is shown by its number with a key; nine lines of the
 			// palette would not be used.
 			if _, numbered := tabNumber(a); a != "palette" && !numbered {
 				cs = append(cs, paletteItem{help: m.km.Help(a), words: m.km.Help(a) + " " + string(a),
-					keys: strings.Join(m.km.Keys(a), " "), run: func() tea.Cmd { return m.do(a) }})
+					keys: strings.Join(m.km.Keys(a), " "), run: func() tea.Cmd { return do(a) }})
 			}
 		}
 	}
 	for _, a := range m.set.Actions {
+		if m.view != nil {
+			break
+		}
 		cs = append(cs, paletteItem{help: a.Name, words: a.Name, keys: a.Key, run: func() tea.Cmd { return m.runAction(a) }})
 	}
 	return cs

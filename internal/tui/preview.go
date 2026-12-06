@@ -256,6 +256,15 @@ func (m *Model) syncPreview() tea.Cmd {
 			cmds = append(cmds, m.peek(v.ctx, v.path, v.size, viewerHead, v.gen, true))
 		}
 	}
+	if v := m.view; v != nil && v.refresh {
+		// The editor may have changed the file.
+		v.refresh = false
+		if r, ok := m.rowAt(v.path); ok && !r.pending {
+			v.size = r.Size
+		}
+		v.gen++
+		cmds = append(cmds, m.peek(v.ctx, v.path, v.size, viewerHead, v.gen, true))
+	}
 	if v := m.view; v != nil && v.cur != nil && v.cur.kind == preview.KindText && v.cur.light != m.light && !v.rereading {
 		v.rereading = true
 		v.gen++
@@ -281,7 +290,9 @@ func (m *Model) previewed(msg peekedMsg) {
 	if msg.viewer {
 		// Only the latest read of the file: an earlier one may end later.
 		if m.view != nil && m.view.path == msg.s.path && msg.gen == m.view.gen {
-			m.view.cur, m.view.rereading = msg.s, false
+			// The match stood on was of the text before: the search goes on
+			// from the top of the screen.
+			m.view.cur, m.view.rereading, m.view.hit = msg.s, false, false
 		}
 		return
 	}
@@ -415,6 +426,12 @@ func archiveLines(es []model.Entry, pal theme.Palette) []string {
 // from the line top; focused draws its frame in the accent color. The
 // last column inside is the scrollbar's.
 func (m *Model) framed(title string, lines []string, w, h int, focused bool, top int) []string {
+	return m.framedBy(title, w, h, focused, top, len(lines), func(n int) string { return lines[n] })
+}
+
+// framedBy is framed for total lines that at gives, called only for those
+// shown: a long text is not made line by line to be drawn from one.
+func (m *Model) framedBy(title string, w, h int, focused bool, top, total int, at func(n int) string) []string {
 	out := make([]string, h)
 	for i := range out {
 		out[i] = m.st.base.Width(w).Render("")
@@ -442,11 +459,11 @@ func (m *Model) framed(title string, lines []string, w, h int, focused bool, top
 		var l line
 		l.add(border, "│")
 		text := ""
-		if n := top + i - 1; n < len(lines) {
-			text = lines[n]
+		if n := top + i - 1; n < total {
+			text = at(n)
 		}
 		l.addRaw(m.raw(text), inner-1, m.st.fgSGR+m.st.bgSGR)
-		l.addLine(m.scrollCell(i-1, room, top, len(lines)))
+		l.addLine(m.scrollCell(i-1, room, top, total))
 		l.add(border, "│")
 		out[i] = l.fill(m.st.base, w)
 	}
@@ -682,8 +699,8 @@ func (m *Model) previewScroller() scroller {
 func (m *Model) viewerScroller() scroller {
 	// Bound to the viewer open now: a drag outlives nothing it scrolls.
 	v, room := m.view, m.viewerRoom()
-	return scroller{first: v.top, room: room, total: len(m.viewerLines(v)), set: func(first int) {
-		v.top = max(0, min(first, len(m.viewerLines(v))-room))
+	return scroller{first: v.top, room: room, total: m.viewerTotal(v), set: func(first int) {
+		v.top = max(0, min(first, m.viewerTotal(v)-room))
 	}}
 }
 

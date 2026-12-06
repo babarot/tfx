@@ -67,6 +67,9 @@ open = ["open", "-a", "Preview", "{paths}"]
 [log]
 rows = 0
 
+[viewer]
+line_numbers = true
+
 [keys]
 copy = "C"
 move = ["M", "ctrl+m"]
@@ -83,6 +86,9 @@ delete = []
 	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true, View: "tree"}) || cfg.Log.Rows != 0 ||
 		!slices.Equal(cfg.Programs.Editor, []string{"nvim", "+{line}"}) || !slices.Equal(cfg.Programs.Open, []string{"open", "-a", "Preview", "{paths}"}) {
 		t.Errorf("pane %+v, programs %+v, log %+v", cfg.Pane, cfg.Programs, cfg.Log)
+	}
+	if !cfg.Viewer.LineNumbers || Default().Viewer.LineNumbers {
+		t.Errorf("viewer %+v, default %+v", cfg.Viewer, Default().Viewer)
 	}
 	want := map[string][]string{"copy": {"C"}, "move": {"M", "ctrl+m"}, "delete": {}}
 	for name, keys := range want {

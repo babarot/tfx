@@ -181,6 +181,7 @@ func screenSettings(cfg config.File, dir, home string, getenv func(string) strin
 		ShowHidden:   cfg.Pane.ShowHidden,
 		Tree:         cfg.Pane.View == "tree",
 		LogRows:      cfg.Log.Rows,
+		LineNumbers:  cfg.Viewer.LineNumbers,
 		Editor:       editor(cfg.Programs.Editor, getenv),
 		Open:         opener(cfg.Programs.Open, runtime.GOOS),
 		// WezTerm answers the kitty graphics query but does not draw the
@@ -361,6 +362,7 @@ var scopeWords = map[keymap.Scope]string{
 	keymap.ScopeGlobal:   "everywhere",
 	keymap.ScopeNav:      "moving, everywhere",
 	keymap.ScopePane:     "in a pane",
+	keymap.ScopeViewer:   "in the viewer",
 	keymap.ScopePopup:    "in a popup that lists things",
 	keymap.ScopeConfirm:  "in a popup that asks yes or no",
 	keymap.ScopeConflict: "when a job finds a file already there",

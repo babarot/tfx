@@ -658,7 +658,9 @@ func (m *Model) status() string {
 	}
 	p := m.panes[m.active].tab()
 	var right []string
-	if p.loaded && p.vol.FSType != "" {
+	if m.view != nil {
+		right = m.viewerStatus()
+	} else if p.loaded && p.vol.FSType != "" {
 		v := p.vol.FSType
 		if p.vol.Network {
 			v += " · network"
@@ -668,11 +670,13 @@ func (m *Model) status() string {
 		}
 		right = append(right, v)
 	}
-	trash := "unset"
-	if len(m.set.Trash) > 0 {
-		trash = filepath.Base(m.set.Trash[0])
+	if m.view == nil {
+		trash := "unset"
+		if len(m.set.Trash) > 0 {
+			trash = filepath.Base(m.set.Trash[0])
+		}
+		right = append(right, "trash: "+name.Display(trash))
 	}
-	right = append(right, "trash: "+name.Display(trash))
 	if keys := m.km.Keys("help"); len(keys) > 0 {
 		right = append(right, keys[0]+" keys")
 	}
@@ -834,6 +838,9 @@ type styles struct {
 	fgSGR, bgSGR string
 	// match is a name the search being typed finds.
 	match lipgloss.Style
+	// The viewer's text, which has escapes of its own: its line numbers,
+	// what a search finds, and the match it stands on.
+	dimSGR, findSGR, findCurSGR string
 }
 
 func newStyles(p theme.Palette) styles {
@@ -842,6 +849,9 @@ func newStyles(p theme.Palette) styles {
 	fg := func(col string) lipgloss.Style { return base.Foreground(c(col)) }
 	return styles{
 		match:       fg(p.Yellow).Underline(true),
+		dimSGR:      sgrColor(38, p.Dim),
+		findSGR:     sgrColor(38, p.Yellow) + "\x1b[1;4m",
+		findCurSGR:  sgrColor(38, p.Yellow) + "\x1b[1;4m" + sgrColor(48, p.Surface0),
 		fgSGR:       sgrColor(38, p.Text),
 		bgSGR:       sgrColor(48, p.Base),
 		base:        base,
