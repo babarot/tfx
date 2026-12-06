@@ -187,7 +187,7 @@ func TestRenameRefused(t *testing.T) {
 	}
 
 	press(m, "space", "k", "r")
-	if m.pop != nil || !strings.Contains(screen(m), "unmark the files first") {
+	if m.pop != nil || !strings.Contains(screen(m), "set [rename] bulk_command") {
 		t.Errorf("with a mark:\n%s", screen(m))
 	}
 }

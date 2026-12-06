@@ -125,7 +125,7 @@ func (m *Model) do(a keymap.Action) tea.Cmd {
 	case "retry":
 		m.retry(p)
 	case "rename":
-		m.rename(p)
+		return m.rename(p)
 	case "copy":
 		m.transfer(p, engine.JobCopy)
 	case "move":

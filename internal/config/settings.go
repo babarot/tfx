@@ -101,6 +101,11 @@ func (commandKind) check(key string, v any) Problems {
 	if argv[0] == Paths {
 		ps = append(ps, Problem{Key: strings.Split(key, "."), Index: 0, Message: key + ": the command comes first, before " + Paths})
 	}
+	for i, arg := range argv {
+		if arg != Paths && strings.Contains(arg, Paths) {
+			ps = append(ps, Problem{Key: strings.Split(key, "."), Index: i, Message: key + ": " + Paths + " must be an argument on its own, as it becomes one argument for each path"})
+		}
+	}
 	if !slices.Contains(argv, Paths) {
 		ps = append(ps, problem(key, "%s has no %s, so no file would be given to the command", key, Paths))
 	}
@@ -219,6 +224,7 @@ var tables = []table{
 	{"pane", "How a pane lists a directory. Each new tab starts this way, and each tab changes its own with keys: toggle_hidden shows or hides the hidden files, sort opens the orders to choose from, toggle_tree switches between the list and the tree. The bottom edge of a pane says so when a tab lists otherwise than tfx does by default."},
 	{"tabs", "The tabs of each pane, above it: up to nine, each a directory of its own with its own cursor and marks."},
 	{"trash", "Sending files to the trash. tfx runs a command for it, since the trash works differently on each system and for each person: gomi, trash-cli's trash-put, macOS's trash."},
+	{"rename", "Renaming. r renames the file under the cursor in a box of its own; with files marked it hands them to a command that renames many at once."},
 	{"programs", "The programs that open files: the editor (edit) and the default app (open_app). Each is run without a shell. {paths} becomes the paths, one argument each, and {path} the path of the one file acted on; with neither, the paths go at the end. {line} becomes the line to open the file at, which is 1 from a pane, and a program without it is given no line."},
 	{"viewer", "The viewer, which shows a whole file over the panes (enter on a file opens it). Its keys are under [keys], among those read in the viewer."},
 	{"search", "Searching the names in a pane as they are typed."},
@@ -246,6 +252,8 @@ var settings = []setting{
 		Doc: `The directory a new tab opens: "current" that of the tab shown, "home" the home directory, "start" the one tfx started in.`},
 	{Key: "trash.command", Kind: commandKind{}, Value: func(f File) any { return f.Trash.Command }, Example: `["gomi", "{paths}"]`,
 		Doc: `The command that sends files to the trash, and its arguments. {paths} becomes the paths, one argument each. It is run without a shell. With none set, the trash key does nothing but say so: deleting instead could not be undone.`},
+	{Key: "rename.bulk_command", Kind: commandKind{}, Value: func(f File) any { return f.Rename.BulkCommand }, Example: `["naminator", "{paths}"]`,
+		Doc: `The command that renames the marked files, and its arguments. With files marked, r runs it with the terminal handed over until it ends, in the directory the files are in (the pane's when they are in several, as in a tree), and reads both panes again. {paths} becomes the full paths of the marked files, one argument each, and {dir} and {other} the directory it runs in and the other pane's. It is run without a shell. It works with any tool that takes the files as arguments, as naminator, vidir or mmv. The command does the renaming, so tfx's guarantee that a rename never replaces a file at the destination does not reach it: what happens to a file put there in the meantime is the tool's. It is not run while jobs run, nor inside a zip. With none set, r with files marked does nothing but say so.`},
 	{Key: "programs.editor", Kind: programKind{}, Value: func(f File) any { return f.Programs.Editor }, Example: `["nvim", "+{line}", "{paths}"]`,
 		Doc: `The editor, and its arguments. With none set, it is $VISUAL, then $EDITOR, then vi, each given the paths at the end and no line.`},
 	{Key: "programs.open", Kind: programKind{}, Value: func(f File) any { return f.Programs.Open }, Example: `["xdg-open", "{paths}"]`,

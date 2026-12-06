@@ -178,7 +178,7 @@ func start(dir, cfgPath string, debug bool, stderr io.Writer) int {
 func screenSettings(cfg config.File, dir, home string, getenv func(string) string) tui.Settings {
 	return tui.Settings{
 		ThemeDark: cfg.Theme.Dark, ThemeLight: cfg.Theme.Light,
-		Dir: dir, Home: home, Trash: cfg.Trash.Command,
+		Dir: dir, Home: home, Trash: cfg.Trash.Command, BulkRename: cfg.Rename.BulkCommand,
 		PreviewSplit: cfg.Preview.Position == "split",
 		TabNumbers:   cfg.Tabs.ShowNumbers,
 		NewTabDir:    cfg.Tabs.NewDir,

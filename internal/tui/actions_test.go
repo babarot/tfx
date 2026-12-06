@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +10,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	uv "github.com/charmbracelet/ultraviolet"
+
+	"github.com/babarot/tfx/internal/engine"
 )
 
 // onto puts the cursor of the active pane on name.
@@ -211,5 +215,138 @@ func TestEditWithNoEditor(t *testing.T) {
 	onto(t, m, "build.sh")
 	if cmd := m.key(keyOf("e")); cmd != nil || !strings.Contains(screen(m), "no editor is set") {
 		t.Errorf("cmd %v:\n%s", cmd, screen(m))
+	}
+}
+
+// bulk is a screen with a bulk rename command set, whose log goes to the
+// buffer returned.
+func bulk(t *testing.T, opts ...startOpt) (*Model, *fakeEngine, *bytes.Buffer) {
+	t.Helper()
+	set := func(s *Settings) { s.BulkRename = []string{"naminator", "-v", "{paths}"} }
+	m, f := loaded(t, append([]startOpt{set}, opts...)...)
+	var log bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&log, nil))
+	return m, f, &log
+}
+
+// r with files marked gives the bulk rename command the terminal with
+// their full paths, in their directory, and both panes are read again
+// when it ends.
+func TestBulkRename(t *testing.T) {
+	m, f, log := bulk(t)
+	onto(t, m, "README.md")
+	press(m, "space")
+	onto(t, m, "build.sh")
+	press(m, "space")
+	cmd := m.key(keyOf("r"))
+	if cmd == nil || !m.lent || m.commands != 0 || m.pop != nil {
+		t.Fatalf("cmd %v, terminal lent %v, running %d, popup %T", cmd, m.lent, m.commands, m.pop)
+	}
+	if got := log.String(); !strings.Contains(got, "dir="+home) || !strings.Contains(got, "naminator -v "+home+"/build.sh "+home+"/README.md") {
+		t.Errorf("ran as\n%s", got)
+	}
+	if len(m.panes[0].tab().marks) != 0 {
+		t.Errorf("marks %v", m.panes[0].tab().marks)
+	}
+	reloads := f.reloads
+	m.Update(ranMsg{name: "rename", terminal: true})
+	if m.lent || f.reloads != reloads+2 {
+		t.Errorf("lent %v, reloads %d", m.lent, f.reloads-reloads)
+	}
+}
+
+// Input that arrives after r has lent the terminal and before the command
+// has ended starts nothing; keys work again once it has ended.
+func TestInputWaitsWhileTheTerminalIsLent(t *testing.T) {
+	m, f, _ := bulk(t)
+	m.panes[1].tab().path = "/other"
+	onto(t, m, "README.md")
+	press(m, "space")
+	m.Update(keyOf("r"))
+	if !m.lent {
+		t.Fatal("the terminal is not lent")
+	}
+	for _, k := range []string{"c", "m", "d", "D", "r", "?"} {
+		m.Update(keyOf(k))
+	}
+	if len(f.started) != 0 || m.pop != nil || len(m.jobs) != 0 {
+		t.Fatalf("started %v, popup %T", f.started, m.pop)
+	}
+	m.Update(ranMsg{name: "rename", terminal: true})
+	press(m, "c")
+	if len(f.started) != 1 {
+		t.Errorf("after the command, c started %v", f.started)
+	}
+}
+
+// Without a command r refuses marked files and says how to set one; with
+// none marked it renames the one file, as before.
+func TestBulkRenameNotSet(t *testing.T) {
+	m, _ := loaded(t)
+	onto(t, m, "README.md")
+	press(m, "space", "k", "r")
+	if m.pop != nil || !strings.Contains(screen(m), "set [rename] bulk_command") {
+		t.Errorf("not refused with the hint:\n%s", screen(m))
+	}
+	m, _, _ = bulk(t)
+	onto(t, m, "README.md")
+	press(m, "r")
+	if _, ok := m.pop.(*renamePopup); !ok || m.lent {
+		t.Errorf("without marks: popup %T, lent %v", m.pop, m.lent)
+	}
+}
+
+// It is refused while a job runs, and runs once the job has ended.
+func TestBulkRenameWaitsForJobs(t *testing.T) {
+	m, _, log := bulk(t)
+	m.jobs = map[uint64]engine.Job{1: {ID: 1, State: engine.JobRunning}}
+	onto(t, m, "README.md")
+	press(m, "space", "k")
+	if cmd := m.key(keyOf("r")); cmd != nil || m.lent || !strings.Contains(screen(m), "wait for the jobs to end") {
+		t.Errorf("not refused:\n%s", screen(m))
+	}
+	if len(m.panes[0].tab().marks) != 1 || log.Len() != 0 {
+		t.Errorf("marks %v, log %q", m.panes[0].tab().marks, log)
+	}
+	m.jobs[1] = engine.Job{ID: 1, State: engine.JobDone}
+	if cmd := m.key(keyOf("r")); cmd == nil || !m.lent {
+		t.Error("not run after the job ended")
+	}
+}
+
+// Inside a zip it is refused, marked files or not.
+func TestBulkRenameInZip(t *testing.T) {
+	m, f := withZip(t)
+	m.set.BulkRename = []string{"naminator", "{paths}"}
+	inZip(t, m, f)
+	onto(t, m, "top.txt")
+	press(m, "space", "k", "r")
+	if m.lent || !strings.Contains(screen(m), "an archive is read only") {
+		t.Errorf("not refused:\n%s", screen(m))
+	}
+}
+
+// In a tree, files marked in one directory run there, and files marked in
+// several run in the tab's directory.
+func TestBulkRenameInATree(t *testing.T) {
+	m, f, log := bulk(t, func(s *Settings) { s.Tree = true })
+	unfoldDocs(t, m, f)
+	onto(t, m, "a.txt")
+	press(m, "space")
+	onto(t, m, "README.md")
+	press(m, "space")
+	m.key(keyOf("r"))
+	if got := log.String(); !strings.Contains(got, "dir="+home+"/docs ") || !strings.Contains(got, home+"/docs/a.txt "+home+"/docs/README.md") {
+		t.Errorf("one directory:\n%s", got)
+	}
+	m.Update(ranMsg{name: "rename", terminal: true})
+	log.Reset()
+	onto(t, m, "a.txt")
+	press(m, "space")
+	onto(t, m, "src")
+	press(m, "space")
+	m.key(keyOf("r"))
+	if got := log.String(); !strings.Contains(got, "dir="+home+" ") || !strings.Contains(got, home+"/docs/a.txt "+home+"/src") {
+		t.Errorf("several directories:\n%s", got)
 	}
 }

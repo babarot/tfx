@@ -248,21 +248,22 @@ func renameError(err error) string {
 }
 
 // rename opens the rename popup for the file under the cursor of p. With
-// marks it is refused: a rename is of one file, and acting on the cursor
-// while files are marked would act on what was not chosen.
-func (m *Model) rename(p *tab) {
+// marks it is not of one file, and acting on the cursor while files are
+// marked would act on what was not chosen: it hands the marked files to
+// the bulk rename command, or is refused when none is set.
+func (m *Model) rename(p *tab) tea.Cmd {
 	r, ok := p.current()
 	switch {
 	case !p.loaded || p.err != nil || !ok || m.stillReading(p):
-		return
+		return nil
+	case len(p.marks) > 0:
+		return m.bulkRename(p)
 	case r.gone:
 		m.line.Refuse(m.now(), r.disp+" is gone")
-		return
-	case len(p.marks) > 0:
-		m.line.Refuse(m.now(), "rename takes one file: unmark the files first")
-		return
+		return nil
 	}
 	m.openPopup(&renamePopup{pane: p, dir: r.dir, from: r.Name, shown: r.disp, inode: r.Inode, text: newInput(r.disp), hold: holdDirs(p, nil, r.dir)})
+	return nil
 }
 
 // renaming tells the panes that show r's directory, as their own or open

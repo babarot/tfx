@@ -31,6 +31,7 @@ type File struct {
 	Pane     Pane     `toml:"pane"`
 	Tabs     Tabs     `toml:"tabs"`
 	Trash    Trash    `toml:"trash"`
+	Rename   Rename   `toml:"rename"`
 	Programs Programs `toml:"programs"`
 	Search   Search   `toml:"search"`
 	Finder   Finder   `toml:"finder"`
@@ -82,6 +83,12 @@ type Tabs struct {
 type Trash struct {
 	// Command is the command and its arguments; none when empty.
 	Command []string `toml:"command"`
+}
+
+type Rename struct {
+	// BulkCommand is the command that renames the marked files and its
+	// arguments; none when empty.
+	BulkCommand []string `toml:"bulk_command"`
 }
 
 // Programs are the programs that open files: the editor and the default
@@ -156,6 +163,7 @@ type doc struct {
 	Pane     Pane           `toml:"pane"`
 	Tabs     Tabs           `toml:"tabs"`
 	Trash    Trash          `toml:"trash"`
+	Rename   Rename         `toml:"rename"`
 	Programs Programs       `toml:"programs"`
 	Search   Search         `toml:"search"`
 	Finder   Finder         `toml:"finder"`
@@ -241,11 +249,11 @@ func Load(path string) (File, error) {
 // the file in the mistakes reported.
 func Parse(path string, src []byte) (File, error) {
 	cfg := Default()
-	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Programs: cfg.Programs, Search: cfg.Search, Finder: cfg.Finder, Theme: cfg.Theme, Log: cfg.Log, Viewer: cfg.Viewer}
+	d := doc{Preview: cfg.Preview, Pane: cfg.Pane, Tabs: cfg.Tabs, Trash: cfg.Trash, Rename: cfg.Rename, Programs: cfg.Programs, Search: cfg.Search, Finder: cfg.Finder, Theme: cfg.Theme, Log: cfg.Log, Viewer: cfg.Viewer}
 	if err := toml.NewDecoder(bytes.NewReader(src)).DisallowUnknownFields().Decode(&d); err != nil {
 		return File{}, Report(path, decodeProblems(err))
 	}
-	cfg.Preview, cfg.Pane, cfg.Tabs, cfg.Trash, cfg.Programs = d.Preview, d.Pane, d.Tabs, d.Trash, d.Programs
+	cfg.Preview, cfg.Pane, cfg.Tabs, cfg.Trash, cfg.Rename, cfg.Programs = d.Preview, d.Pane, d.Tabs, d.Trash, d.Rename, d.Programs
 	cfg.Search, cfg.Finder, cfg.Theme, cfg.Log, cfg.Viewer = d.Search, d.Finder, d.Theme, d.Log, d.Viewer
 	cfg.Actions = d.Actions
 	cfg.Keys = keysFrom(d.Keys)

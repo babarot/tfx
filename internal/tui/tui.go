@@ -80,6 +80,10 @@ type Settings struct {
 	// Trash is the trash command of the config file, to say on the
 	// status line whether there is one.
 	Trash []string
+	// BulkRename is the command that renames the marked files, with the
+	// placeholders command.Expand replaces, {paths} among them; none when
+	// empty ([rename] bulk_command).
+	BulkRename []string
 	// Run is the run's ID: the files this run writes for a moment are
 	// named with it, and not shown.
 	Run string
@@ -339,6 +343,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) update(msg tea.Msg) tea.Cmd {
+	// Input queued between lending the terminal and the program taking it
+	// is dropped: a key could start a job that acts on the files the
+	// program is about to change (ADR-025). ctrl+c still quits.
+	if m.lent {
+		switch msg := msg.(type) {
+		case tea.KeyPressMsg:
+			if msg.String() != keymap.Interrupt {
+				return nil
+			}
+		case tea.PasteMsg, tea.MouseMsg:
+			return nil
+		}
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height

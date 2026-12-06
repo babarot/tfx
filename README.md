@@ -69,12 +69,16 @@ A delete for good and an overwrite take a key, never a click alone, since neithe
 
 tfx reads `~/.config/tfx/config.toml`, and writes an empty one on the first run: a setting left out takes its default. A mistake in it stops tfx with its line and column. `tfx config reference` prints every setting; [docs/reference/configuration.md](docs/reference/configuration.md) describes them.
 
-Two settings are worth making first:
+Three settings are worth making first:
 
 ```toml
 [trash]
 # tfx sends files to the trash with a command of your choice; with none, d does nothing
 command = ["gomi", "{paths}"]
+
+[rename]
+# with files marked, r hands them to a bulk renamer (naminator, vidir, mmv...); with none, r refuses them
+bulk_command = ["naminator", "{paths}"]
 
 [search]
 # C/Migemo's dictionary, to find Japanese names by romaji

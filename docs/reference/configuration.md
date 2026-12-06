@@ -76,6 +76,16 @@ list of strings: a command and its arguments · Example: `["gomi", "{paths}"]`
 
 The command that sends files to the trash, and its arguments. {paths} becomes the paths, one argument each. It is run without a shell. With none set, the trash key does nothing but say so: deleting instead could not be undone.
 
+## [rename]
+
+Renaming. r renames the file under the cursor in a box of its own; with files marked it hands them to a command that renames many at once.
+
+### rename.bulk_command
+
+list of strings: a command and its arguments · Example: `["naminator", "{paths}"]`
+
+The command that renames the marked files, and its arguments. With files marked, r runs it with the terminal handed over until it ends, in the directory the files are in (the pane's when they are in several, as in a tree), and reads both panes again. {paths} becomes the full paths of the marked files, one argument each, and {dir} and {other} the directory it runs in and the other pane's. It is run without a shell. It works with any tool that takes the files as arguments, as naminator, vidir or mmv. The command does the renaming, so tfx's guarantee that a rename never replaces a file at the destination does not reach it: what happens to a file put there in the meantime is the tool's. It is not run while jobs run, nor inside a zip. With none set, r with files marked does nothing but say so.
+
 ## [programs]
 
 The programs that open files: the editor (edit) and the default app (open_app). Each is run without a shell. {paths} becomes the paths, one argument each, and {path} the path of the one file acted on; with neither, the paths go at the end. {line} becomes the line to open the file at, which is 1 from a pane, and a program without it is given no line.

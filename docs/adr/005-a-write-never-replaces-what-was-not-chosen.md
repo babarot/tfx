@@ -35,5 +35,6 @@ Every rule here keeps a source and a destination from being lost in a way the us
 
 - Every new way of writing goes through the same commit steps in internal/fs; a write that calls `os.Rename` directly breaks the guarantee.
 - Two jobs that reach one directory through different symbolic links may run at once. Their temporary names cannot collide, since each is made only if nothing is there.
+- A rename done by a command the user names, as a bulk rename tool, is not tfx's write and keeps the guarantees of that tool ([ADR-025](025-a-bulk-rename-is-a-command-that-keeps-its-own-guarantees.md)).
 - Access control lists are not copied: a moved file loses them. They are permissions, not content.
 - On a volume whose inode numbers change, the comparisons fail on the safe side: an overwrite keeps the old file, and a move keeps its source.

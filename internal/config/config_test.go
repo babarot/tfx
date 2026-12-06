@@ -48,6 +48,9 @@ position = "split"
 [trash]
 command = ["trash-put", "--", "{paths}"]
 
+[rename]
+bulk_command = ["naminator", "{paths}"]
+
 [search]
 migemo_dict = "~/dict/migemo-dict"
 
@@ -86,6 +89,9 @@ delete = []
 	if cfg.Preview.Position != "split" || !slices.Equal(cfg.Trash.Command, []string{"trash-put", "--", "{paths}"}) ||
 		cfg.Search.MigemoDict != "~/dict/migemo-dict" || cfg.Theme.Dark != "latte" || cfg.Theme.Light != "latte" || cfg.Log.Level != "info" {
 		t.Errorf("cfg = %+v", cfg)
+	}
+	if !slices.Equal(cfg.Rename.BulkCommand, []string{"naminator", "{paths}"}) || len(Default().Rename.BulkCommand) != 0 {
+		t.Errorf("rename %+v", cfg.Rename)
 	}
 	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true, View: "tree"}) || cfg.Log.Rows != 0 ||
 		!slices.Equal(cfg.Programs.Editor, []string{"nvim", "+{line}"}) || !slices.Equal(cfg.Programs.Open, []string{"open", "-a", "Preview", "{paths}"}) {
@@ -158,6 +164,21 @@ func TestMistakes(t *testing.T) {
 			name: "paths in place of the command",
 			src:  "[trash]\ncommand = [\"{paths}\", \"gomi\"]\n",
 			want: `config.toml:2:12: trash.command: the command comes first, before {paths}`,
+		},
+		{
+			name: "a bulk rename with no paths",
+			src:  "[rename]\nbulk_command = [\"naminator\"]\n",
+			want: `config.toml:2:1: rename.bulk_command has no {paths}, so no file would be given to the command`,
+		},
+		{
+			name: "paths in place of the bulk rename program",
+			src:  "[rename]\nbulk_command = [\"{paths}\", \"naminator\"]\n",
+			want: `config.toml:2:17: rename.bulk_command: the command comes first, before {paths}`,
+		},
+		{
+			name: "paths inside an argument of the bulk rename",
+			src:  "[rename]\nbulk_command = [\"vidir\", \"--files={paths}\"]\n",
+			want: `rename.bulk_command: {paths} must be an argument on its own, as it becomes one argument for each path`,
 		},
 		{
 			name: "an order that is not one",

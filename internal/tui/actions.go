@@ -130,6 +130,34 @@ func (m *Model) runAction(a Action) tea.Cmd {
 	return nil
 }
 
+// bulkRename runs the bulk rename command on the marked files of p, which
+// has the terminal until it ends. The command does the renaming, so what
+// tfx guarantees of its own renames does not reach it (ADR-025). It is not
+// run while a job runs: the jobs cannot be shown while the terminal is
+// lent, and the command and a copy or a move could act on the same files.
+func (m *Model) bulkRename(p *tab) tea.Cmd {
+	if len(m.set.BulkRename) == 0 {
+		m.line.Refuse(m.now(), "rename takes one file; set [rename] bulk_command for many")
+		return nil
+	}
+	if n := m.running(); n > 0 {
+		m.line.Refuse(m.now(), "rename: wait for the jobs to end, "+plural(n, "job")+" running")
+		return nil
+	}
+	paths, _ := m.targets(p)
+	if len(paths) == 0 {
+		return nil
+	}
+	dir, _ := runDir(p, paths)
+	args, err := command.Expand(m.set.BulkRename, command.Vars{Paths: paths, Dir: dir, Other: m.panes[1-m.active].tab().path})
+	if err != nil {
+		m.line.Refuse(m.now(), "rename: "+err.Error())
+		return nil
+	}
+	clear(p.marks)
+	return m.execute("rename", dir, args, true)
+}
+
 // quoted is args as one line, an argument with a space or a quote in it
 // quoted, to show what will run.
 func quoted(args []string) string {
