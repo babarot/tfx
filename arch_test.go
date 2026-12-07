@@ -25,6 +25,7 @@ import (
 var layers = []layer{
 	{"internal/model", 0, nil, nil, "The values passed between packages: a directory's entries as read, and the volume they are on"},
 	{"internal/logging", 0, nil, nil, "The slog logger, the log file, the attribute keys, and the records kept in memory for the screen"},
+	{"internal/version", 0, nil, nil, "The release version, which the release tooling updates"},
 	{"internal/near", 0, nil, nil, "The closest of a few names to one mistyped, for a did-you-mean"},
 	{"internal/theme", 0, nil, nil, "The color schemes, the only place colors come from"},
 	{"internal/migemo", 0, nil, nil, "Finding Japanese names by their reading in romaji, with C/Migemo's dictionary"},
@@ -41,7 +42,7 @@ var layers = []layer{
 	{"internal/fs", 2, []string{"internal/model"}, []string{"github.com/fsnotify/fsnotify", "golang.org/x/sys/unix"}, "Reading and changing the file system: a directory's entries (getattrlistbulk on macOS), the volume a path is on and the volumes mounted, watching a directory for changes, and renaming without replacing"},
 	{"internal/engine", 3, []string{"internal/logging", "internal/model", "internal/policy"}, nil, "What tfx knows of the directories on screen, and the one place that reads and changes them: generations, limits on reads at once, watches and polls, renames, and the finder's listing"},
 	{"internal/tui", 4, []string{"internal/command", "internal/engine", "internal/fuzzy", "internal/logging", "internal/migemo", "internal/model", "internal/name", "internal/policy", "internal/preview", "internal/theme", "internal/tui/keymap", "internal/tui/statusline"}, []string{"charm.land/bubbletea/v2", "charm.land/lipgloss/v2", "github.com/charmbracelet/ultraviolet", "github.com/charmbracelet/x/ansi"}, "The screen: the two panes, the log area, the status line, the popups, the finder and the mouse"},
-	{"internal/app", 5, []string{"internal/archive", "internal/command", "internal/config", "internal/engine", "internal/fs", "internal/logging", "internal/migemo", "internal/model", "internal/store", "internal/tui", "internal/tui/keymap"}, nil, "Putting it together: flags, the config file, the log, the keymap, the engine, and starting the screen"},
+	{"internal/app", 5, []string{"internal/archive", "internal/command", "internal/config", "internal/engine", "internal/fs", "internal/logging", "internal/migemo", "internal/model", "internal/store", "internal/tui", "internal/tui/keymap", "internal/version"}, nil, "Putting it together: flags, the config file, the log, the keymap, the engine, and starting the screen"},
 	{"", 6, []string{"internal/app"}, nil, "Calls app.Run"},
 	{"demo/internal/recording", 4, []string{"internal/fs", "internal/model"}, nil, "What the demo runs on: a made-up home directory with fixed contents and times, shown at /home/demo"},
 	{"demo", 6, []string{"demo/internal/recording", "internal/engine", "internal/logging", "internal/tui", "internal/tui/keymap"}, nil, "Runs the real screen and engine on the made-up home directory, for recording the README with VHS"},

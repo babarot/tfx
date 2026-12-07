@@ -25,10 +25,8 @@ import (
 	"github.com/babarot/tfx/internal/store"
 	"github.com/babarot/tfx/internal/tui"
 	"github.com/babarot/tfx/internal/tui/keymap"
+	"github.com/babarot/tfx/internal/version"
 )
-
-// Version is tfx's version, set when a release is built.
-var Version = "dev"
 
 // LevelEnv names the environment variable that sets the log level, below
 // --debug and above the config file.
@@ -65,7 +63,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *showVersion {
-		fmt.Fprintln(stdout, "tfx", Version)
+		fmt.Fprintln(stdout, "tfx", version.Version)
 		return 0
 	}
 	if fs.Arg(0) == "config" {
@@ -112,7 +110,7 @@ func start(dir, cfgPath string, debug bool, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "tfx: %v\n", err)
 		return 1
 	}
-	log.Info("start", logging.KeyVersion, Version, "config", cfgPath, logging.KeyDir, dir, "log_level", level.Level().String())
+	log.Info("start", logging.KeyVersion, version.Version, "config", cfgPath, logging.KeyDir, dir, "log_level", level.Level().String())
 	home, _ := os.UserHomeDir()
 	opt := engine.Options{Log: log, Run: run}
 	if trash := cfg.Trash.Command; len(trash) > 0 {

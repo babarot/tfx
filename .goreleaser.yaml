@@ -1,0 +1,53 @@
+version: 2
+
+builds:
+  - env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+    flags:
+      - -trimpath
+
+archives:
+  - formats: ["tar.gz"]
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- title .Os }}_
+      {{- if eq .Arch "amd64" }}x86_64
+      {{- else }}{{ .Arch }}{{ end }}
+    files:
+      - README.md
+      - LICENSE
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: github-native
+
+release:
+  prerelease: auto
+  draft: false
+  footer: >-
+    ### Installation
+
+    - `brew install babarot/tap/tfx`
+
+    - `go install github.com/babarot/tfx@{{ .Tag }}`
+
+brews:
+  - repository:
+      owner: babarot
+      name: homebrew-tap
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/babarot/tfx
+    description: A two-pane file manager for the terminal
+    license: MIT
+    test: |
+      system "#{bin}/tfx --version"

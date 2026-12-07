@@ -6,7 +6,7 @@ A two-pane file manager for the terminal. Copy and move between two panes with o
 
 tfx takes after [あふｗ](https://afxw.sakura.ne.jp/) (AFXW), a two-pane file manager for Windows that does each operation with one key. Most terminal file managers are built around one pane; tfx keeps the two panes side by side, so moving files back and forth between two directories is what it does best. The name says both: Terminal File eXplorer, and a terminal AFX.
 
-tfx is at an early stage. It runs on macOS and Linux.
+tfx runs on macOS and Linux.
 
 ## Features
 
@@ -26,11 +26,17 @@ tfx is at an early stage. It runs on macOS and Linux.
 
 ## Install
 
+With Homebrew:
+
+```sh
+brew install babarot/tap/tfx
+```
+
+Or download a binary for macOS or Linux (amd64 or arm64) from the [releases](https://github.com/babarot/tfx/releases). Or build it with Go 1.26.6 or later:
+
 ```sh
 go install github.com/babarot/tfx@latest
 ```
-
-It needs Go 1.26.6 or later. There are no prebuilt binaries yet.
 
 ## Usage
 
