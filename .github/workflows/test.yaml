@@ -2,12 +2,18 @@ name: Test
 
 on:
   pull_request:
+    # What tagpr's pull request changes, released only once this passes on
+    # main
+    paths-ignore:
+      - CHANGELOG.md
+      - internal/version/version.go
   push:
     branches: [main]
   schedule:
     # Weekly, to catch newly published vulnerabilities with govulncheck
     - cron: '0 0 * * 1'
   workflow_dispatch:
+  workflow_call:
 
 jobs:
   test:

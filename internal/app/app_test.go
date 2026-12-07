@@ -14,6 +14,7 @@ import (
 	"github.com/babarot/tfx/internal/config"
 	"github.com/babarot/tfx/internal/logging"
 	"github.com/babarot/tfx/internal/tui"
+	"github.com/babarot/tfx/internal/version"
 )
 
 var update = flag.Bool("update", false, "rewrite docs/reference/configuration.md")
@@ -41,7 +42,7 @@ func TestReference(t *testing.T) {
 
 func TestRunCommands(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if code := Run([]string{"--version"}, &out, &errOut); code != 0 || out.String() != "tfx dev\n" {
+	if code := Run([]string{"--version"}, &out, &errOut); code != 0 || out.String() != "tfx "+version.Version+"\n" {
 		t.Errorf("--version: %d %q", code, out.String())
 	}
 	out.Reset()

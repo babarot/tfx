@@ -9,6 +9,7 @@ tfx is split into layers. A package imports only packages of lower layers, and o
 |---|---|---|---|---|
 | 0 | `internal/model` | The values passed between packages: a directory's entries as read, and the volume they are on | - | - |
 | 0 | `internal/logging` | The slog logger, the log file, the attribute keys, and the records kept in memory for the screen | - | - |
+| 0 | `internal/version` | The release version, which the release tooling updates | - | - |
 | 0 | `internal/near` | The closest of a few names to one mistyped, for a did-you-mean | - | - |
 | 0 | `internal/theme` | The color schemes, the only place colors come from | - | - |
 | 0 | `internal/migemo` | Finding Japanese names by their reading in romaji, with C/Migemo's dictionary | - | - |
@@ -25,7 +26,7 @@ tfx is split into layers. A package imports only packages of lower layers, and o
 | 2 | `internal/fs` | Reading and changing the file system: a directory's entries (getattrlistbulk on macOS), the volume a path is on and the volumes mounted, watching a directory for changes, and renaming without replacing | `internal/model` | `github.com/fsnotify/fsnotify`, `golang.org/x/sys/unix` |
 | 3 | `internal/engine` | What tfx knows of the directories on screen, and the one place that reads and changes them: generations, limits on reads at once, watches and polls, renames, and the finder's listing | `internal/logging`, `internal/model`, `internal/policy` | - |
 | 4 | `internal/tui` | The screen: the two panes, the log area, the status line, the popups, the finder and the mouse | `internal/command`, `internal/engine`, `internal/fuzzy`, `internal/logging`, `internal/migemo`, `internal/model`, `internal/name`, `internal/policy`, `internal/preview`, `internal/theme`, `internal/tui/keymap`, `internal/tui/statusline` | `charm.land/bubbletea/v2`, `charm.land/lipgloss/v2`, `github.com/charmbracelet/ultraviolet`, `github.com/charmbracelet/x/ansi` |
-| 5 | `internal/app` | Putting it together: flags, the config file, the log, the keymap, the engine, and starting the screen | `internal/archive`, `internal/command`, `internal/config`, `internal/engine`, `internal/fs`, `internal/logging`, `internal/migemo`, `internal/model`, `internal/store`, `internal/tui`, `internal/tui/keymap` | - |
+| 5 | `internal/app` | Putting it together: flags, the config file, the log, the keymap, the engine, and starting the screen | `internal/archive`, `internal/command`, `internal/config`, `internal/engine`, `internal/fs`, `internal/logging`, `internal/migemo`, `internal/model`, `internal/store`, `internal/tui`, `internal/tui/keymap`, `internal/version` | - |
 | 6 | `main` | Calls app.Run | `internal/app` | - |
 | 4 | `demo/internal/recording` | What the demo runs on: a made-up home directory with fixed contents and times, shown at /home/demo | `internal/fs`, `internal/model` | - |
 | 6 | `demo` | Runs the real screen and engine on the made-up home directory, for recording the README with VHS | `demo/internal/recording`, `internal/engine`, `internal/logging`, `internal/tui`, `internal/tui/keymap` | - |
