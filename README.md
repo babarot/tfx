@@ -32,6 +32,12 @@ With Homebrew:
 brew install babarot/tap/tfx
 ```
 
+With Nix, from [babarot/nur-packages](https://github.com/babarot/nur-packages):
+
+```sh
+nix run github:babarot/nur-packages#tfx
+```
+
 Or download a binary for macOS or Linux (amd64 or arm64) from the [releases](https://github.com/babarot/tfx/releases). Or build it with Go 1.26.6 or later:
 
 ```sh
