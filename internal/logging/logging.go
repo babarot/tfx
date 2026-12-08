@@ -10,6 +10,7 @@ package logging
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -40,8 +41,22 @@ const (
 	// KeyEntries is how many entries a directory read returned.
 	KeyEntries    = "entries"
 	KeyDurationMS = "duration_ms"
-	KeyErr        = "err"
+	// KeyErr is what went wrong, in one line; KeyStderr the lines a
+	// program that failed wrote to stderr, a few, one a line.
+	KeyErr    = "err"
+	KeyStderr = "stderr"
 )
+
+// Stderr is the attribute of the lines err says a program wrote to
+// stderr, or none, which slog leaves out, when it says none. An error
+// tells them by a method StderrLines, as the command package's do.
+func Stderr(err error) slog.Attr {
+	var s interface{ StderrLines() []string }
+	if !errors.As(err, &s) || len(s.StderrLines()) == 0 {
+		return slog.Attr{}
+	}
+	return slog.String(KeyStderr, strings.Join(s.StderrLines(), "\n"))
+}
 
 // Rotation defaults: the file is moved aside when it is over MaxSize at
 // startup, and Keep old files are kept.

@@ -64,7 +64,7 @@ func (m *Model) mountsRead(msg mountsMsg) {
 	p.read = true
 	if msg.err != nil {
 		m.log.Warn("the mount table was not read", logging.KeyErr, msg.err.Error())
-		m.line.Fail(m.now(), "drives: the mounts could not be read: "+msg.err.Error())
+		m.fail("drives: the mounts could not be read: " + msg.err.Error())
 	}
 	p.vols = shownVolumes(msg.vols)
 	rows := m.driveRows(p)
@@ -366,6 +366,6 @@ func (m *Model) savePlaces() tea.Cmd {
 func (m *Model) placesSaved(msg placesMsg) {
 	if msg.err != nil {
 		m.log.Warn("the places were not kept", logging.KeyErr, msg.err.Error())
-		m.line.Fail(m.now(), "places: not kept: "+msg.err.Error())
+		m.fail("places: not kept: " + msg.err.Error())
 	}
 }

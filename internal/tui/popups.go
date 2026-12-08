@@ -227,7 +227,7 @@ func (m *Model) renamed(msg renamedMsg) {
 			r.note, r.failed = why, true
 			return
 		}
-		m.line.Fail(m.now(), "rename "+r.shown+": "+why)
+		m.fail("rename " + r.shown + ": " + why)
 		return
 	}
 	if open {

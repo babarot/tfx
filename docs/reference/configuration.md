@@ -150,7 +150,7 @@ The theme on a light terminal background.
 
 ## [log]
 
-The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes. It names the files each operation acted on, so read it before you paste it anywhere.
+The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes and opens over them on a click, to read each record whole. A failure of what you asked for is logged at error, with what its program wrote to stderr. It names the files each operation acted on, so read it before you paste it anywhere.
 
 ### log.level
 

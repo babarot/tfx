@@ -247,7 +247,15 @@ type Model struct {
 	gfx      func(seq string) tea.Cmd
 
 	// logShown says the log area is shown, room given (see logHeight).
-	logShown bool
+	// logOpen says it is open over the panes (see logview.go), from line
+	// logTop; logFollow keeps it at the latest records as they come.
+	logShown  bool
+	logOpen   bool
+	logTop    int
+	logFollow bool
+	// failRecs is how many records the log had added when the status line
+	// last said a failure (see fail).
+	failRecs uint64
 
 	width, height int
 	// light is true once the terminal says its background is light.
@@ -438,7 +446,7 @@ func (m *Model) event(ev engine.Event) tea.Cmd {
 				m.sayLeft(d)
 			}
 			if failed != nil {
-				m.line.Fail(m.now(), name.Display(filepath.Base(d.path))+": "+readError(failed)+"; folded")
+				m.fail(name.Display(filepath.Base(d.path)) + ": " + readError(failed) + "; folded")
 			}
 			return nil
 		}
@@ -452,7 +460,7 @@ func (m *Model) event(ev engine.Event) tea.Cmd {
 		if !ok || failed == nil {
 			return nil
 		}
-		m.line.Fail(m.now(), name.Display(filepath.Base(p.path))+": "+readError(failed))
+		m.fail(name.Display(filepath.Base(p.path)) + ": " + readError(failed))
 		p.open(m.eng, p.from, filepath.Base(p.path), "")
 		return nil
 	}

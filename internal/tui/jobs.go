@@ -253,14 +253,14 @@ func (m *Model) ended(j engine.Job) {
 		}
 		m.line.Say(m.now(), what+" stopped"+far+notes)
 	case engine.JobUnsure:
-		m.line.Fail(m.now(), what+": not known whether a step took effect; nothing was cleaned up, see the log")
+		m.fail(what + ": not known whether a step took effect; nothing was cleaned up, see the log")
 	default:
 		if len(j.Failed) > 0 {
 			why := fmt.Sprintf("%s: %d failed: %s", what, len(j.Failed), jobError(j.Failed[0]))
 			if keys := m.km.Keys("retry"); len(keys) > 0 {
 				why += " · " + keys[0] + " tries again"
 			}
-			m.line.Fail(m.now(), why)
+			m.fail(why)
 			return
 		}
 		done := map[engine.JobKind]string{
@@ -303,9 +303,10 @@ func jobError(f engine.Failure) string {
 // open: a question waits while the user is in another popup, so that a
 // key meant for it does not answer the question.
 func (m *Model) askNext() {
-	// A question waits for what is being typed, a popup's or a search's:
-	// a key meant for it would answer the question.
-	if m.pop != nil || m.search != nil {
+	// A question waits for what is being typed, a popup's or a search's,
+	// and for the log being read: a key meant for it would answer the
+	// question.
+	if m.pop != nil || m.search != nil || m.logOpen {
 		return
 	}
 	for _, id := range m.jobOrder {

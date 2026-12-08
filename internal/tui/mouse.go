@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/babarot/tfx/internal/model"
+	"github.com/babarot/tfx/internal/tui/statusline"
 )
 
 // The mouse is always on. What is under the pointer is asked of the
@@ -107,6 +108,16 @@ func (m *Model) click(x, y int) tea.Cmd {
 		}
 		return m.popupClick(lx, ly)
 	}
+	// With the log open, a click outside it closes it, and reaches
+	// nothing behind it.
+	if m.logOpen {
+		if id != layerLogOpen {
+			m.closeLog()
+		} else if lx == m.width-2 && ly >= 1 {
+			m.scrollbarClick(m.logScroller(), ly-1, y)
+		}
+		return nil
+	}
 	if m.grabBorder(x, y) {
 		return nil
 	}
@@ -125,6 +136,18 @@ func (m *Model) click(x, y int) tea.Cmd {
 	}
 	if id == layerHeader {
 		m.headerClick(x)
+		return nil
+	}
+	// A click on the log area opens it at the record clicked; one on the
+	// status line saying a failure opens it at that failure's record.
+	if id == layerLog {
+		m.openLog(m.logRecordAt(ly))
+		return nil
+	}
+	if id == layerStatus {
+		if kind, _ := m.line.Shown(m.now(), m.activities(), ""); kind == statusline.Failure {
+			m.openLog(m.failRecord())
+		}
 		return nil
 	}
 	if id == layerJobs {
@@ -229,6 +252,13 @@ func (m *Model) scrollbarClick(s scroller, r, y int) {
 // pane under the pointer.
 func (m *Model) wheel(x, y, d int) {
 	id, _, _ := m.hit(x, y)
+	if m.logOpen {
+		if id == layerLogOpen {
+			s := m.logScroller()
+			s.set(s.first + d)
+		}
+		return
+	}
 	if m.pop != nil {
 		if id == layerPopup {
 			sp := m.pop.spec(m)

@@ -47,7 +47,10 @@ func (m *Model) frame() (string, *tea.Cursor) {
 	if m.width <= 0 || m.height <= 0 {
 		return "", nil
 	}
-	dim := m.pop != nil
+	if m.logOpen && m.logHeight() == 0 {
+		m.closeLog() // no room for the log area any more
+	}
+	dim := m.pop != nil || m.logOpen
 	layer := func(id string, lines []string, x, y int) *lipgloss.Layer {
 		if dim {
 			lines = m.dimmed(lines)
@@ -88,8 +91,18 @@ func (m *Model) frame() (string, *tea.Cursor) {
 	if logH := m.logHeight(); logH > 0 {
 		layers = append(layers, layer(layerLog, m.drawLog(m.width), 0, 1+bodyH))
 	}
+	if m.logOpen {
+		rows := m.logOpenRows()
+		layers = append(layers, lipgloss.NewLayer(strings.Join(m.drawLogOpen(rows), "\n")).ID(layerLogOpen).X(0).Y(m.height-1-rows).Z(2))
+	}
 	if m.height > 1 {
-		layers = append(layers, layer(layerStatus, []string{m.status()}, 0, m.height-1))
+		// The status line stays bright under the open log: it may say
+		// the failure the log is read for.
+		status := []string{m.status()}
+		if m.pop != nil {
+			status = m.dimmed(status)
+		}
+		layers = append(layers, lipgloss.NewLayer(status[0]).ID(layerStatus).X(0).Y(m.height-1))
 	}
 	var cur *tea.Cursor
 	if m.pop != nil {
@@ -109,6 +122,7 @@ func (m *Model) frame() (string, *tea.Cursor) {
 const (
 	layerHeader  = "header"
 	layerLog     = "log"
+	layerLogOpen = "log-open"
 	layerPreview = "preview"
 	layerViewer  = "viewer"
 	layerJobs    = "jobs"
@@ -640,6 +654,12 @@ func (m *Model) logLine(r logging.Record) line {
 				ps[i] = tilde(p, m.set.Home)
 			}
 			v = strings.Join(ps, ", ")
+		default:
+			// Other values of several lines, such as what a program wrote
+			// to stderr, are read in the log opened.
+			if n := strings.Count(v, "\n") + 1; n > 1 {
+				v = fmt.Sprintf("[%d lines]", n)
+			}
 		}
 		attrs = append(attrs, a.Key+"="+name.Display(v))
 	}

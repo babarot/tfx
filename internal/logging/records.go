@@ -44,6 +44,8 @@ type Records struct {
 	max  int
 	now  func() time.Time
 	recs []Record
+	// added is how many records were ever added, those dropped included.
+	added uint64
 	// wake is closed when a record is added, and replaced.
 	wake chan struct{}
 }
@@ -68,6 +70,14 @@ func (r *Records) All() []Record {
 	return slices.Clone(r.recs)
 }
 
+// Added is how many records were ever added, those no longer kept
+// included: what was added after a moment is told by the difference.
+func (r *Records) Added() uint64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.added
+}
+
 // Changed is closed when the next record is added.
 func (r *Records) Changed() <-chan struct{} {
 	r.mu.Lock()
@@ -80,6 +90,7 @@ func (r *Records) add(rec Record) {
 	defer r.mu.Unlock()
 	rec.Time = r.now()
 	r.recs = append(r.recs, rec)
+	r.added++
 	if over := len(r.recs) - r.max; over > 0 {
 		r.recs = slices.Delete(r.recs, 0, over)
 	}

@@ -3,6 +3,7 @@ package tui
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -60,7 +61,7 @@ func (m *Model) quickLook(p *tab) tea.Cmd {
 	q := &quickLookState{gen: m.qlGen, paths: paths, done: make(chan struct{})}
 	q.ctx, q.cancel = context.WithCancel(context.Background())
 	m.ql, m.qlDone = q, q.done
-	m.log.Info("quick look", logging.KeyPaths, paths)
+	m.log.Info("quick look", logging.KeyPaths, strings.Join(paths, "\n"))
 	m.line.Say(m.now(), "Quick Look: "+items(shown))
 	run := m.set.QuickLook
 	return func() tea.Msg {
@@ -107,10 +108,11 @@ func (m *Model) quickLookEnded(msg quickLookEnded) {
 	if m.ql == nil || m.ql.gen != msg.gen {
 		return
 	}
+	paths := m.ql.paths
 	m.ql.cancel()
 	m.ql = nil
 	if msg.err != nil {
-		m.log.Warn("quick look failed", logging.KeyErr, msg.err.Error())
-		m.line.Fail(m.now(), "Quick Look: "+msg.err.Error())
+		m.log.Error("quick look failed", logging.KeyPaths, strings.Join(paths, "\n"), logging.KeyErr, msg.err.Error(), logging.Stderr(msg.err))
+		m.fail("Quick Look: " + msg.err.Error())
 	}
 }
