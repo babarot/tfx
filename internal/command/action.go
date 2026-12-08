@@ -2,12 +2,14 @@ package command
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 )
 
@@ -106,13 +108,26 @@ func (t *Terminal) SetStdin(r io.Reader)  { t.cmd.Stdin = r }
 func (t *Terminal) SetStdout(w io.Writer) { t.cmd.Stdout = w }
 func (t *Terminal) SetStderr(w io.Writer) { t.cmd.Stderr = w }
 
-// QuickLook shows paths in macOS's Quick Look, with qlmanage, and returns
-// when its window is closed. Stopping ctx stops it with everything it
-// started, as for every program run in the background.
+// quickLookScript shows the files it is given in the Quick Look panel,
+// run by osascript as JavaScript.
+//
+//go:embed quicklook.js
+var quickLookScript string
+
+// QuickLook shows paths in macOS's Quick Look and returns when its window
+// is closed. Stopping ctx stops it with everything it started, as for
+// every program run in the background.
+//
+// It calls the Quick Look panel through osascript rather than running
+// qlmanage, which is a tool for debugging Quick Look: on macOS 27 it
+// aborts on every movie, while the panel shows them.
 func QuickLook(ctx context.Context, paths []string) error {
-	args, err := Expand([]string{"qlmanage", "-p", PathsPlaceholder}, Vars{Paths: paths})
+	args, err := Expand([]string{"osascript", "-l", "JavaScript", PathsPlaceholder}, Vars{Paths: paths})
 	if err != nil {
 		return err
 	}
+	// The script goes in after the placeholders are replaced, so that
+	// nothing in it is read as one.
+	args = slices.Insert(args, 3, "-e", quickLookScript)
 	return Run(ctx, args)
 }
