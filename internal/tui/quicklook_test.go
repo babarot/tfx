@@ -13,8 +13,8 @@ import (
 	"github.com/babarot/tfx/internal/model"
 )
 
-// fakeQuickLook stands in for qlmanage: each window it opens stays until
-// it is stopped or closed from its own side, as the user would.
+// fakeQuickLook stands in for the Quick Look panel: each window it opens
+// stays until it is stopped or closed from its own side, as the user would.
 type fakeQuickLook struct {
 	mu     sync.Mutex
 	events []string
