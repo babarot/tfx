@@ -237,7 +237,7 @@ func (k *kept) Write(p []byte) (int, error) {
 	}
 	if len(p) > 0 {
 		k.cut = k.cut || len(k.tail.b)+len(p) > tailSize
-		k.tail.Write(p)
+		_, _ = k.tail.Write(p) // a tail never fails to keep what it is given
 	}
 	return n, nil
 }
