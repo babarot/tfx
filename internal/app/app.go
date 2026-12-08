@@ -185,7 +185,7 @@ func screenSettings(cfg config.File, dir, home string, getenv func(string) strin
 		Sort:         tui.Sort{By: cfg.Pane.Sort, Reverse: cfg.Pane.SortReverse, DirsFirst: cfg.Pane.DirsFirst},
 		ShowHidden:   cfg.Pane.ShowHidden,
 		Tree:         cfg.Pane.View == "tree",
-		LogRows:      cfg.Log.Rows,
+		LogRows:      logRows(cfg.Log.Rows),
 		LineNumbers:  cfg.Viewer.LineNumbers,
 		Editor:       editor(cfg.Programs.Editor, getenv),
 		Open:         opener(cfg.Programs.Open, runtime.GOOS),
@@ -350,6 +350,15 @@ func opener(set []string, goos string) []string {
 		return withPaths([]string{"xdg-open"})
 	}
 	return nil
+}
+
+// logRows is [log] rows as the screen takes it: unset, the log area takes
+// its share of the screen.
+func logRows(rows *int) int {
+	if rows == nil {
+		return tui.LogRowsShare
+	}
+	return *rows
 }
 
 // quickLook is the function that shows files in Quick Look on goos; nil

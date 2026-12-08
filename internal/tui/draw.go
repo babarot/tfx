@@ -23,13 +23,16 @@ import (
 // The screen is, from the top: the header with the two panes' paths, the
 // two panes side by side, the log area, and the status line.
 
-// defaultLogRows is how many records the log area shows when the settings
-// start it hidden and it is shown. A terminal shorter than logMinHeight
-// gets no log area, so that the panes keep their rows. They are constants:
+// LogRowsShare, as Settings.LogRows, gives the log area logShare of the
+// rows between the header and the status line, its frame included, and
+// minLogRows records at least. A terminal shorter than logMinHeight gets
+// no log area, so that the panes keep their rows. They are constants:
 // what fits a screen is not a matter of taste.
 const (
-	defaultLogRows = 4
-	logMinHeight   = 20
+	LogRowsShare = -1
+	logShare     = 0.2
+	minLogRows   = 4
+	logMinHeight = 20
 )
 
 // render draws the screen, each line as wide as the terminal.

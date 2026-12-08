@@ -141,8 +141,9 @@ type Viewer struct {
 
 type Log struct {
 	Level string `toml:"level"`
-	// Rows is how many records the log area shows; 0 hides it.
-	Rows int `toml:"rows"`
+	// Rows is how many records the log area shows; 0 hides it. Unset,
+	// the log area takes a share of the screen's height.
+	Rows *int `toml:"rows"`
 }
 
 // MaxLogRows is the most rows [log] rows takes: more would leave the panes
@@ -183,7 +184,7 @@ func Default() File {
 		Search:  Search{MigemoDict: Off},
 		Finder:  Finder{Args: []string{}},
 		Theme:   Theme{Dark: theme.DefaultDark, Light: theme.DefaultLight},
-		Log:     Log{Level: "info", Rows: 4},
+		Log:     Log{Level: "info"},
 	}
 }
 

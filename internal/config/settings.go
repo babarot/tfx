@@ -148,6 +148,9 @@ func (programKind) words() string {
 }
 
 func (k rangeKind) check(key string, v any) Problems {
+	if v == nil {
+		return nil // not set
+	}
 	if n := as[int](v); n < k.Min || n > k.Max {
 		return Problems{problem(key, "%s is from %d to %d, not %d", key, k.Min, k.Max, n)}
 	}
@@ -270,8 +273,8 @@ var settings = []setting{
 		Doc: `The theme on a light terminal background.`},
 	{Key: "log.level", Kind: enumKind{logLevels}, Value: func(f File) any { return f.Log.Level },
 		Doc: `What is written to the log file. --debug and TFX_LOG_LEVEL win over it.`},
-	{Key: "log.rows", Kind: rangeKind{0, MaxLogRows}, Value: func(f File) any { return f.Log.Rows },
-		Doc: `How many records the log area shows, or 0 to start with it hidden, which toggle_log then shows at 4. toggle_log shows and hides it; a terminal of fewer than 20 rows never shows it.`},
+	{Key: "log.rows", Kind: rangeKind{0, MaxLogRows}, Value: func(f File) any { return optional(f.Log.Rows) }, Example: `6`,
+		Doc: `How many records the log area shows, or 0 to start with it hidden. With none set, it takes a fifth of the screen's height, and 4 records at least; a hidden one is shown so by toggle_log. toggle_log shows and hides it; a terminal of fewer than 20 rows never shows it.`},
 }
 
 // checkSettings checks every setting of f against its kind.
@@ -447,6 +450,14 @@ func splitKey(k string) (table, key string) {
 // as is v, a setting's value, as the type its kind takes. The table pairs
 // every kind with a value of that type, so another type is a mistake in the
 // table and panics.
+// optional is the value p points to, or nil when the setting is not set.
+func optional[T any](p *T) any {
+	if p == nil {
+		return nil
+	}
+	return *p
+}
+
 func as[T any](v any) T {
 	t, ok := v.(T)
 	if !ok {

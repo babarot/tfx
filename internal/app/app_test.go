@@ -333,7 +333,7 @@ confirm = true
 	}
 	// The config file's defaults are the screen's own, which the frame of
 	// a pane compares a tab with, and its orders are the screen's.
-	if s.Sort != tui.DefaultSort || s.ShowHidden || s.LogRows != 4 {
+	if s.Sort != tui.DefaultSort || s.ShowHidden || s.LogRows != tui.LogRowsShare {
 		t.Errorf("defaults: sort %+v, hidden shown %v, log rows %d", s.Sort, s.ShowHidden, s.LogRows)
 	}
 	if !slices.Equal(config.SortOrders, tui.SortOrders) {

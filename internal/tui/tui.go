@@ -113,7 +113,8 @@ type Settings struct {
 	// Tree says a new tab shows its directory as a tree ([pane] view).
 	Tree bool
 	// LogRows is how many records the log area shows; 0 starts with it
-	// hidden ([log] rows).
+	// hidden, and LogRowsShare gives it its share of the screen ([log]
+	// rows).
 	LogRows int
 	// LineNumbers starts the viewer with its line numbers shown ([viewer]
 	// line_numbers).
@@ -260,7 +261,7 @@ func New(eng Engine, km keymap.Map, log *slog.Logger, set Settings) *Model {
 	if set.Sort.By == "" {
 		set.Sort.By = SortName
 	}
-	m := &Model{eng: eng, km: km, log: log, set: set, loc: set.Location, now: set.Now, logShown: set.LogRows > 0}
+	m := &Model{eng: eng, km: km, log: log, set: set, loc: set.Location, now: set.Now, logShown: set.LogRows != 0}
 	if m.loc == nil {
 		m.loc = time.Local
 	}
