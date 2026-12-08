@@ -291,8 +291,8 @@ func TestOrderLabel(t *testing.T) {
 	}
 }
 
-// The log area shows as many records as the settings say; with 0 it
-// starts hidden, and toggle_log shows and hides it.
+// The log area shows as many records as the settings say, or its share of
+// the screen; with 0 it starts hidden, and toggle_log shows and hides it.
 func TestLogRows(t *testing.T) {
 	recs := logging.NewRecords(20, func() time.Time { return clock })
 	log := slog.New(recs.Handler(slog.LevelDebug))
@@ -320,8 +320,19 @@ func TestLogRows(t *testing.T) {
 		t.Errorf("0 rows:\n%s", screen(m))
 	}
 	press(m, "ctrl+l")
-	if !logTop(m) || m.logHeight() != defaultLogRows+2 || !shows(m, 9) || shows(m, 5) {
+	if !logTop(m) || m.logHeight() != minLogRows+2 || !shows(m, 9) || shows(m, 5) {
 		t.Errorf("0 rows, shown:\n%s", screen(m))
+	}
+
+	// With none set, it takes its share of the screen: more records on a
+	// taller one, and never fewer than minLogRows.
+	m, _ = loaded(t, func(s *Settings) { s.Records = recs; s.LogRows = LogRowsShare })
+	if m.logHeight() != minLogRows+2 {
+		t.Errorf("share at 24 rows: height %d", m.logHeight())
+	}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 62})
+	if m.logHeight() != 12 || !shows(m, 0) {
+		t.Errorf("share at 62 rows: height %d:\n%s", m.logHeight(), screen(m))
 	}
 
 	// A short terminal shows none, and says so when asked for it.

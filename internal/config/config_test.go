@@ -93,7 +93,7 @@ delete = []
 	if !slices.Equal(cfg.Rename.BulkCommand, []string{"naminator", "{paths}"}) || len(Default().Rename.BulkCommand) != 0 {
 		t.Errorf("rename %+v", cfg.Rename)
 	}
-	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true, View: "tree"}) || cfg.Log.Rows != 0 ||
+	if cfg.Pane != (Pane{ShowHidden: true, Sort: "modified", SortReverse: true, View: "tree"}) || cfg.Log.Rows == nil || *cfg.Log.Rows != 0 ||
 		!slices.Equal(cfg.Programs.Editor, []string{"nvim", "+{line}"}) || !slices.Equal(cfg.Programs.Open, []string{"open", "-a", "Preview", "{paths}"}) {
 		t.Errorf("pane %+v, programs %+v, log %+v", cfg.Pane, cfg.Programs, cfg.Log)
 	}
@@ -363,8 +363,16 @@ func TestSettingsMatchDoc(t *testing.T) {
 // default, so what tfx config reference prints can be copied as it is.
 func TestManualParses(t *testing.T) {
 	setting, header := regexp.MustCompile(`^[a-z_]+ = `), regexp.MustCompile(`^\[[a-z_]+\]$`)
+	// A setting shown by an example has no default to read back.
+	examples := map[string]bool{}
+	for _, s := range settings {
+		if s.Example != "" {
+			examples[s.Key] = true
+		}
+	}
 	var b strings.Builder
 	example := false // the [[actions]] example sets no default
+	table := ""
 	for line := range strings.SplitSeq(Manual(""), "\n") {
 		l, ok := strings.CutPrefix(line, "# ")
 		switch {
@@ -372,8 +380,13 @@ func TestManualParses(t *testing.T) {
 			example = true
 		case header.MatchString(l):
 			example = false
+			table = strings.Trim(l, "[]")
 		}
-		if ok && !example && (setting.MatchString(l) || header.MatchString(l)) && !strings.Contains(l, "{paths}\"]") {
+		if !ok || example {
+			continue
+		}
+		key, _, _ := strings.Cut(l, " = ")
+		if header.MatchString(l) || setting.MatchString(l) && !examples[table+"."+key] {
 			b.WriteString(l + "\n")
 		}
 	}

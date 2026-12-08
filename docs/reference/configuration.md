@@ -160,9 +160,9 @@ What is written to the log file. --debug and TFX_LOG_LEVEL win over it.
 
 ### log.rows
 
-a number from 0 to 10 · Default: `4`
+a number from 0 to 10 · Example: `6`
 
-How many records the log area shows, or 0 to start with it hidden, which toggle_log then shows at 4. toggle_log shows and hides it; a terminal of fewer than 20 rows never shows it.
+How many records the log area shows, or 0 to start with it hidden. With none set, it takes a fifth of the screen's height, and 4 records at least; a hidden one is shown so by toggle_log. toggle_log shows and hides it; a terminal of fewer than 20 rows never shows it.
 
 ## [[actions]]
 

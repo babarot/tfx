@@ -217,7 +217,8 @@ func (m *Model) logHeight() int {
 }
 
 // logRows is how many records the log area shows while it is shown, room
-// given: as the settings say, or defaultLogRows when they start it hidden.
+// given: as many as the settings say, or its share of the screen when they
+// say none or start it hidden.
 func (m *Model) logRows() int {
 	switch {
 	case !m.logShown:
@@ -225,7 +226,7 @@ func (m *Model) logRows() int {
 	case m.set.LogRows > 0:
 		return m.set.LogRows
 	}
-	return defaultLogRows
+	return max(int(float64(m.height-2)*logShare+0.5)-2, minLogRows)
 }
 
 // toggleLog shows or hides the log area.
