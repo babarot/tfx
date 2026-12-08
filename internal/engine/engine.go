@@ -727,7 +727,7 @@ func (e *Engine) Rename(dir, from, to string) error {
 	err := e.rename(src, dst)
 	release()
 	if err != nil {
-		e.log.Warn("rename failed", logging.KeyOp, "rename", logging.KeyPaths, src, logging.KeyTo, dst, logging.KeyErr, err.Error())
+		e.log.Error("rename failed", logging.KeyOp, "rename", logging.KeyPaths, src, logging.KeyTo, dst, logging.KeyErr, err.Error())
 		return err
 	}
 	e.log.Info("renamed", logging.KeyOp, "rename", logging.KeyPaths, src, logging.KeyTo, dst)

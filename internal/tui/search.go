@@ -49,7 +49,7 @@ func (m *Model) loadMigemo() tea.Cmd {
 func (m *Model) migemoLoaded(msg migemoMsg) {
 	if msg.err != nil {
 		m.log.Warn("cannot read the migemo dictionary", "err", msg.err.Error())
-		m.line.Fail(m.now(), "cannot read the migemo dictionary: "+msg.err.Error())
+		m.fail("cannot read the migemo dictionary: " + msg.err.Error())
 		return
 	}
 	m.dict = msg.dict

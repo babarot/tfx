@@ -25,6 +25,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	if m.pop != nil {
 		return m.popupKey(msg)
 	}
+	if m.logOpen {
+		return m.logKey(k)
+	}
 	if m.view != nil {
 		return m.viewerKey(k)
 	}

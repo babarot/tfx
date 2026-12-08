@@ -230,7 +230,7 @@ var tables = []table{
 	{"search", "Searching the names in a pane as they are typed."},
 	{"finder", "The finder (finder, f), which lists everything under the directory of the active pane with fd, and narrows the list as you type, by the letters typed in their order; enter goes to what is chosen. It needs fd (https://github.com/sharkdp/fd), and is refused without it. tfx runs fd --color never --print0 --type f --type d, with --hidden where the tab shows the hidden files, so fd leaves out what .gitignore leaves out, as it does by default. On a network volume, fd walks the share itself, outside tfx's limits on reads; closing the finder stops it."},
 	{"theme", "The colors. tfx uses the theme's colors alone, not LS_COLORS, so a file looks the same on every terminal."},
-	{"log", "The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes. It names the files each operation acted on, so read it before you paste it anywhere."},
+	{"log", "The log file, under $XDG_STATE_HOME/tfx/logs (~/.local/state/tfx/logs), and the log area, which shows its latest records under the panes and opens over them on a click, to read each record whole. A failure of what you asked for is logged at error, with what its program wrote to stderr. It names the files each operation acted on, so read it before you paste it anywhere."},
 }
 
 var settings = []setting{

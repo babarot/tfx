@@ -113,3 +113,73 @@ func TestFound(t *testing.T) {
 		t.Error("Found is wrong")
 	}
 }
+
+// A failed program's error says why in one line: the reason of an uncaught
+// exception, written before a long stack that the tail alone would lose,
+// or else the last line. The lines kept for the log are the reason's and
+// the last ones, with "…" for those left out.
+func TestExitError(t *testing.T) {
+	for _, tc := range []struct {
+		name, script string
+		err          string
+		stderr       []string
+	}{
+		{
+			name:   "nothing on stderr",
+			script: "exit 3",
+			err:    "sh: exit status 3",
+		},
+		{
+			name:   "a few lines",
+			script: "echo one >&2; echo >&2; echo two >&2; exit 1",
+			err:    "sh: exit status 1: two",
+			stderr: []string{"one", "two"},
+		},
+		{
+			name:   "the last line of many",
+			script: "for i in 1 2 3 4 5; do echo line $i >&2; done; exit 1",
+			err:    "sh: exit status 1: line 5",
+			stderr: []string{"…", "line 3", "line 4", "line 5"},
+		},
+		{
+			name: "an exception before a long stack",
+			script: `echo "*** Terminating app due to uncaught exception 'X', reason: 'Error: not supported.'" >&2
+				i=0; while [ $i -lt 400 ]; do echo "	$i  Lib  0x0000000100000000 frame + $i" >&2; i=$((i+1)); done
+				echo ")" >&2; echo "libc++abi: terminating" >&2; exit 1`,
+			err: "sh: exit status 1: Error: not supported.",
+			stderr: []string{"*** Terminating app due to uncaught exception 'X', reason: 'Error: not supported.'", "…",
+				"	399  Lib  0x0000000100000000 frame + 399", ")", "libc++abi: terminating"},
+		},
+		{
+			name: "a reason late in a long output, after an earlier one",
+			script: `echo "warning: reason: 'not this one'" >&2
+				i=0; while [ $i -lt 400 ]; do echo "	$i  Lib  0x0000000100000000 frame + $i" >&2; i=$((i+1)); done
+				echo "*** Terminating app, reason: 'the last one'" >&2
+				echo a >&2; echo b >&2; echo c >&2; echo d >&2; exit 1`,
+			err:    "sh: exit status 1: the last one",
+			stderr: []string{"…", "*** Terminating app, reason: 'the last one'", "…", "b", "c", "d"},
+		},
+		{
+			name: "lines left out among the last ones",
+			script: `echo first >&2
+				i=0; while [ $i -lt 600 ]; do printf 'x%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 >&2; i=$((i+1)); done
+				echo >&2; echo fatal >&2; exit 1`,
+			err:    "sh: exit status 1: fatal",
+			stderr: []string{"first", "…", "fatal"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := Run(context.Background(), []string{"sh", "-c", tc.script})
+			var ee *ExitError
+			if !errors.As(err, &ee) {
+				t.Fatalf("err %v (%T)", err, err)
+			}
+			if err.Error() != tc.err {
+				t.Errorf("err %q, want %q", err.Error(), tc.err)
+			}
+			if !slices.Equal(ee.StderrLines(), tc.stderr) {
+				t.Errorf("stderr %q, want %q", ee.StderrLines(), tc.stderr)
+			}
+		})
+	}
+}

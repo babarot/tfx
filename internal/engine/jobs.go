@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -328,9 +329,16 @@ func (j *jobRun) update(always bool, f func(s *Job)) {
 	j.e.sendJob(j, always)
 }
 
+// note adds a note to the job, logged at warn: something kept or left
+// that the user should know of.
 func (j *jobRun) note(format string, args ...any) {
+	j.noteAt(slog.LevelWarn, format, args...)
+}
+
+// noteAt adds a note to the job, logged at level.
+func (j *jobRun) noteAt(level slog.Level, format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)
-	j.e.log.Warn(msg, logging.KeyJob, j.state.ID)
+	j.e.log.Log(context.Background(), level, msg, logging.KeyJob, j.state.ID)
 	j.update(true, func(s *Job) { s.Notes = append(s.Notes, msg) })
 }
 
@@ -385,7 +393,7 @@ func (j *jobRun) run() {
 			end = JobUnsure
 			j.reconcile(src, unsure.err)
 		default:
-			e.log.Warn("job step failed", logging.KeyJob, j.state.ID, logging.KeyPaths, src, logging.KeyErr, err.Error())
+			e.log.Error("job step failed", logging.KeyJob, j.state.ID, logging.KeyPaths, src, logging.KeyErr, err.Error(), logging.Stderr(err))
 			j.update(true, func(s *Job) { s.Failed = append(s.Failed, Failure{Source: src, Err: err}) })
 		}
 		if end != JobDone {
@@ -1114,7 +1122,7 @@ func (j *jobRun) trash() {
 	e := j.e
 	spec := j.state.Spec
 	fail := func(path string, err error) {
-		e.log.Warn("trash failed", logging.KeyJob, j.state.ID, logging.KeyOp, "trash", logging.KeyPaths, path, logging.KeyErr, err.Error())
+		e.log.Error("trash failed", logging.KeyJob, j.state.ID, logging.KeyOp, "trash", logging.KeyPaths, path, logging.KeyErr, err.Error(), logging.Stderr(err))
 		j.update(true, func(s *Job) { s.Failed = append(s.Failed, Failure{Source: path, Err: err}) })
 	}
 	if e.trash == nil {
@@ -1172,7 +1180,8 @@ func (j *jobRun) reconcile(src string, err error) {
 		return fmt.Sprintf("%s is there, %d bytes", path, id.Size)
 	}
 	dst := filepath.Join(j.state.Spec.Dest, filepath.Base(src))
-	j.note("not known whether a step took effect (%v): %s; %s. Nothing was cleaned up", err, say(src), say(dst))
+	// An outcome not known is a failure of what the user asked for.
+	j.noteAt(slog.LevelError, "not known whether a step took effect (%v): %s; %s. Nothing was cleaned up", err, say(src), say(dst))
 }
 
 // reread reads dir again for the views that show it or a directory under

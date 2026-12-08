@@ -130,7 +130,7 @@ func (m *Model) findEvent(fe engine.Finding) tea.Cmd {
 	if fe.Done {
 		f.done, f.capped, f.err = true, fe.Capped, fe.Err
 		if fe.Err != nil {
-			m.log.Warn("find failed", logging.KeyDir, f.root, logging.KeyErr, fe.Err.Error())
+			m.log.Error("find failed", logging.KeyDir, f.root, logging.KeyErr, fe.Err.Error(), logging.Stderr(fe.Err))
 		}
 	}
 	return f.kick(m)

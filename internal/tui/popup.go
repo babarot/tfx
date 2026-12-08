@@ -150,7 +150,9 @@ const (
 )
 
 // openPopup opens p, placed when it is drawn.
+// The log open is closed: one is open at a time.
 func (m *Model) openPopup(p popup) {
+	m.closeLog()
 	m.pop = p
 	m.popTop = -1
 }

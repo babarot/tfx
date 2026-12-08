@@ -205,8 +205,8 @@ func (m *Model) ran(msg ranMsg) {
 		m.commands--
 	}
 	if msg.err != nil {
-		m.log.Warn("run failed", "name", msg.name, logging.KeyErr, msg.err.Error())
-		m.line.Fail(m.now(), msg.name+": "+msg.err.Error())
+		m.log.Error("run failed", "name", msg.name, logging.KeyErr, msg.err.Error(), logging.Stderr(msg.err))
+		m.fail(msg.name + ": " + msg.err.Error())
 	} else if !msg.terminal {
 		said := "done"
 		if msg.out != "" {
