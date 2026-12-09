@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.1.1](https://github.com/babarot/tfx/compare/v0.1.0...v0.1.1) - 2026-12-09
+### Bug fixes
+- Replace qlmanage with the Quick Look panel by @babarot in https://github.com/babarot/tfx/pull/9
+### Improvements
+- Make failures readable from the log area by @babarot in https://github.com/babarot/tfx/pull/10
+- Size the log area by a share of the screen by @babarot in https://github.com/babarot/tfx/pull/11
+
 ## [v0.1.0](https://github.com/babarot/tfx/commits/v0.1.0) - 2026-12-07
 
 The first release of tfx, a two-pane file manager for the terminal after あふｗ (AFXW).
